@@ -1,0 +1,325 @@
+ import { useState } from "react";
+ import { useNavigate } from "react-router-dom";
+ import { supabase } from "@/integrations/supabase/client";
+ import { Button } from "@/components/ui/button";
+ import { Input } from "@/components/ui/input";
+ import { Label } from "@/components/ui/label";
+ import { Textarea } from "@/components/ui/textarea";
+ import {
+   Select,
+   SelectContent,
+   SelectItem,
+   SelectTrigger,
+   SelectValue,
+ } from "@/components/ui/select";
+ import { useToast } from "@/hooks/use-toast";
+ import {
+   Loader2,
+   Sparkles,
+   FileCheck,
+   AlertCircle,
+   CheckCircle2,
+ } from "lucide-react";
+ 
+ type MeioEnvio = "manual" | "email" | "correios" | "protocolo";
+ 
+ interface FormData {
+   assunto: string;
+   destinatario: string;
+   remetente: string;
+   meioEnvio: MeioEnvio;
+   textoFinal: string;
+ }
+ 
+ export function OficioForm() {
+   const navigate = useNavigate();
+   const { toast } = useToast();
+ 
+   const [formData, setFormData] = useState<FormData>({
+     assunto: "",
+     destinatario: "",
+     remetente: "",
+     meioEnvio: "manual",
+     textoFinal: "",
+   });
+ 
+   const [loadingIA, setLoadingIA] = useState(false);
+   const [loadingSubmit, setLoadingSubmit] = useState(false);
+   const [resultado, setResultado] = useState<{
+     numero: string;
+     id: string;
+   } | null>(null);
+ 
+   const handleChange = (
+     field: keyof FormData,
+     value: string
+   ) => {
+     setFormData((prev) => ({ ...prev, [field]: value }));
+   };
+ 
+   const gerarSugestaoIA = async () => {
+     if (!formData.assunto || !formData.destinatario || !formData.remetente) {
+       toast({
+         variant: "destructive",
+         title: "Campos obrigatórios",
+         description: "Preencha assunto, destinatário e remetente antes de gerar sugestão.",
+       });
+       return;
+     }
+ 
+     setLoadingIA(true);
+     try {
+       const { data, error } = await supabase.functions.invoke("gerar-sugestao", {
+         body: {
+           assunto: formData.assunto,
+           destinatario: formData.destinatario,
+           remetente: formData.remetente,
+         },
+       });
+ 
+       if (error) throw error;
+ 
+       setFormData((prev) => ({ ...prev, textoFinal: data.sugestao }));
+       toast({
+         title: "Sugestão gerada",
+         description: "Revise o texto antes de finalizar o ofício.",
+       });
+     } catch (error: any) {
+       console.error("Erro ao gerar sugestão:", error);
+       toast({
+         variant: "destructive",
+         title: "Erro na geração",
+         description: "Não foi possível gerar a sugestão. Tente novamente.",
+       });
+     } finally {
+       setLoadingIA(false);
+     }
+   };
+ 
+   const finalizarOficio = async () => {
+     if (
+       !formData.assunto ||
+       !formData.destinatario ||
+       !formData.remetente ||
+       !formData.textoFinal
+     ) {
+       toast({
+         variant: "destructive",
+         title: "Campos obrigatórios",
+         description: "Preencha todos os campos antes de finalizar.",
+       });
+       return;
+     }
+ 
+     setLoadingSubmit(true);
+     try {
+       const { data, error } = await supabase.rpc("criar_oficio", {
+         p_assunto: formData.assunto,
+         p_destinatario: formData.destinatario,
+         p_remetente: formData.remetente,
+         p_meio_envio: formData.meioEnvio,
+         p_texto_final: formData.textoFinal,
+       });
+ 
+       if (error) throw error;
+ 
+       const oficio = data[0];
+       setResultado({
+         numero: oficio.numero_formatado,
+         id: oficio.id,
+       });
+ 
+       toast({
+         title: "Ofício registrado com sucesso",
+         description: `Número atribuído: ${oficio.numero_formatado}`,
+       });
+     } catch (error: any) {
+       console.error("Erro ao criar ofício:", error);
+       toast({
+         variant: "destructive",
+         title: "Erro ao registrar",
+         description: "Não foi possível registrar o ofício. Nenhum número foi consumido.",
+       });
+     } finally {
+       setLoadingSubmit(false);
+     }
+   };
+ 
+   // Estado de sucesso
+   if (resultado) {
+     return (
+       <div className="max-w-2xl mx-auto animate-fade-in">
+         <div className="card-formal text-center">
+           <div className="w-16 h-16 rounded-full bg-success/10 flex items-center justify-center mx-auto mb-6">
+             <CheckCircle2 className="w-8 h-8 text-success" />
+           </div>
+ 
+           <h2 className="text-2xl font-semibold text-foreground mb-2">
+             Ofício Registrado com Sucesso
+           </h2>
+ 
+           <p className="text-muted-foreground mb-6">
+             O registro foi criado e a numeração foi atribuída automaticamente.
+           </p>
+ 
+           <div className="inline-flex flex-col items-center gap-2 mb-8">
+             <span className="text-sm text-muted-foreground">Número do Ofício</span>
+             <span className="numero-oficio-lg">{resultado.numero}</span>
+             <span className="badge-imutavel">Número imutável</span>
+           </div>
+ 
+           <div className="flex flex-col sm:flex-row gap-3 justify-center">
+             <Button onClick={() => navigate(`/oficio/${resultado.id}`)}>
+               Ver Registro Completo
+             </Button>
+             <Button variant="outline" onClick={() => navigate("/")}>
+               Voltar à Listagem
+             </Button>
+           </div>
+         </div>
+       </div>
+     );
+   }
+ 
+   return (
+     <div className="max-w-2xl mx-auto animate-fade-in">
+       <div className="mb-6">
+         <h2 className="text-xl font-semibold text-foreground">Novo Ofício</h2>
+         <p className="text-muted-foreground text-sm mt-1">
+           Preencha os dados abaixo. A numeração será atribuída automaticamente ao finalizar.
+         </p>
+       </div>
+ 
+       <div className="card-formal">
+         <div className="space-y-5">
+           {/* Assunto */}
+           <div className="space-y-2">
+             <Label htmlFor="assunto">Assunto *</Label>
+             <Input
+               id="assunto"
+               placeholder="Ex: Solicitação de informações sobre processo"
+               value={formData.assunto}
+               onChange={(e) => handleChange("assunto", e.target.value)}
+               disabled={loadingSubmit}
+             />
+           </div>
+ 
+           {/* Destinatário */}
+           <div className="space-y-2">
+             <Label htmlFor="destinatario">Destinatário *</Label>
+             <Input
+               id="destinatario"
+               placeholder="Ex: Secretaria de Administração"
+               value={formData.destinatario}
+               onChange={(e) => handleChange("destinatario", e.target.value)}
+               disabled={loadingSubmit}
+             />
+           </div>
+ 
+           {/* Remetente */}
+           <div className="space-y-2">
+             <Label htmlFor="remetente">Remetente *</Label>
+             <Input
+               id="remetente"
+               placeholder="Ex: Departamento de Planejamento"
+               value={formData.remetente}
+               onChange={(e) => handleChange("remetente", e.target.value)}
+               disabled={loadingSubmit}
+             />
+           </div>
+ 
+           {/* Meio de Envio */}
+           <div className="space-y-2">
+             <Label htmlFor="meioEnvio">Meio de Envio</Label>
+             <Select
+               value={formData.meioEnvio}
+               onValueChange={(value) => handleChange("meioEnvio", value as MeioEnvio)}
+               disabled={loadingSubmit}
+             >
+               <SelectTrigger>
+                 <SelectValue />
+               </SelectTrigger>
+               <SelectContent>
+                 <SelectItem value="manual">Manual</SelectItem>
+                 <SelectItem value="email">E-mail</SelectItem>
+                 <SelectItem value="correios">Correios</SelectItem>
+                 <SelectItem value="protocolo">Protocolo</SelectItem>
+               </SelectContent>
+             </Select>
+           </div>
+ 
+           {/* Texto do Ofício */}
+           <div className="space-y-2">
+             <div className="flex items-center justify-between">
+               <Label htmlFor="textoFinal">Texto do Ofício *</Label>
+               <Button
+                 type="button"
+                 variant="outline"
+                 size="sm"
+                 onClick={gerarSugestaoIA}
+                 disabled={loadingIA || loadingSubmit}
+                 className="gap-2"
+               >
+                 {loadingIA ? (
+                   <>
+                     <Loader2 className="w-4 h-4 animate-spin" />
+                     Gerando...
+                   </>
+                 ) : (
+                   <>
+                     <Sparkles className="w-4 h-4" />
+                     Sugestão IA
+                   </>
+                 )}
+               </Button>
+             </div>
+             <Textarea
+               id="textoFinal"
+               placeholder="Digite ou gere uma sugestão de texto usando a IA..."
+               value={formData.textoFinal}
+               onChange={(e) => handleChange("textoFinal", e.target.value)}
+               disabled={loadingSubmit}
+               rows={8}
+               className="resize-none"
+             />
+             <p className="text-xs text-muted-foreground">
+               Revise o texto antes de finalizar. Após o registro, não será possível editar.
+             </p>
+           </div>
+ 
+           {/* Aviso de irreversibilidade */}
+           <div className="flex items-start gap-3 p-4 rounded-lg bg-accent/50 border border-accent">
+             <AlertCircle className="w-5 h-5 text-primary flex-shrink-0 mt-0.5" />
+             <div className="text-sm">
+               <p className="font-medium text-foreground">Atenção: ação irreversível</p>
+               <p className="text-muted-foreground mt-1">
+                 Ao finalizar, o sistema criará um registro definitivo com numeração 
+                 sequencial automática. Este registro não poderá ser alterado ou excluído.
+               </p>
+             </div>
+           </div>
+ 
+           {/* Botão de finalizar */}
+           <Button
+             onClick={finalizarOficio}
+             disabled={loadingSubmit}
+             className="w-full btn-institucional gap-2"
+             size="lg"
+           >
+             {loadingSubmit ? (
+               <>
+                 <Loader2 className="w-5 h-5 animate-spin" />
+                 Registrando ofício e atribuindo numeração...
+               </>
+             ) : (
+               <>
+                 <FileCheck className="w-5 h-5" />
+                 Finalizar Ofício
+               </>
+             )}
+           </Button>
+         </div>
+       </div>
+     </div>
+   );
+ }

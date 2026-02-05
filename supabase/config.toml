@@ -1,0 +1,4 @@
+project_id = "hwlybjlsgaycsdjevlcu"
+
+[functions.gerar-sugestao]
+verify_jwt = false
