@@ -5,6 +5,8 @@ import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
+import { jsPDF } from "jspdf";
+import { instituicaoConfig } from "@/config/institucional";
 import {
   ArrowLeft,
   Download,
@@ -42,6 +44,7 @@ export default function OficioDetalhe() {
   const navigate = useNavigate();
   const [oficio, setOficio] = useState<Oficio | null>(null);
   const [loading, setLoading] = useState(true);
+  const [gerandoPDF, setGerandoPDF] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -104,6 +107,144 @@ export default function OficioDetalhe() {
     timeZone: "America/Sao_Paulo",
   }).format(date);
 
+  const handleGerarPDF = async () => {
+    if (!oficio) return;
+    setGerandoPDF(true);
+
+    try {
+      const doc = new jsPDF();
+      const pageWidth = doc.internal.pageSize.getWidth();
+      const margin = 25;
+      const contentWidth = pageWidth - margin * 2;
+      let yPosition = 20;
+
+      // 1. Carregar Logo (Tentativa)
+      try {
+        if (instituicaoConfig.logoUrl) {
+          const img = new Image();
+          img.src = instituicaoConfig.logoUrl;
+          img.crossOrigin = "Anonymous";
+          await new Promise((resolve, reject) => {
+            img.onload = resolve;
+            img.onerror = reject;
+          });
+          // Adicionar imagem (ajustar dimensões proporcionalmente ou usar fixo)
+          const imgWidth = 40;
+          const imgHeight = (img.height * imgWidth) / img.width;
+          doc.addImage(img, "PNG", margin, yPosition, imgWidth, imgHeight);
+          // yPosition += imgHeight + 10; // Espaço após logo
+          // Manter logo na esquerda e texto do cabeçalho na direita ou centralizado?
+          // Vou centralizar o logo no topo para estilo "Ofício" padrão
+          // Ajuste: Logo centralizado
+          const xLogo = (pageWidth - imgWidth) / 2;
+          doc.addImage(img, "PNG", xLogo, yPosition, imgWidth, imgHeight);
+          yPosition += imgHeight + 5;
+        }
+      } catch (err) {
+        console.warn("Não foi possível carregar o logo:", err);
+        // Fallback: Espaço em branco ou apenas texto
+      }
+
+      // 2. Cabeçalho Institucional
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(14);
+      doc.text(instituicaoConfig.nome.toUpperCase(), pageWidth / 2, yPosition, {
+        align: "center",
+      });
+      yPosition += 8;
+
+      doc.setFontSize(10);
+      doc.setFont("helvetica", "normal");
+      doc.text(instituicaoConfig.endereco, pageWidth / 2, yPosition, {
+        align: "center",
+      });
+      yPosition += 20;
+
+      // Linha separadora
+      doc.setLineWidth(0.5);
+      doc.line(margin, yPosition - 10, pageWidth - margin, yPosition - 10);
+
+      // 3. Dados do Ofício (Número e Data)
+      doc.setFont("helvetica", "bold");
+      doc.setFontSize(12);
+      doc.text(`OFÍCIO Nº ${oficio.numero_formatado}`, margin, yPosition);
+
+      doc.setFont("helvetica", "normal");
+      doc.text(
+        `${dataFormatada}`,
+        pageWidth - margin,
+        yPosition,
+        { align: "right" }
+      );
+      yPosition += 20;
+
+      // 4. Metadados (Para/De)
+      doc.setFontSize(11);
+      doc.text(`A: ${oficio.destinatario}`, margin, yPosition);
+      yPosition += 7;
+      doc.text(`De: ${oficio.remetente}`, margin, yPosition);
+      yPosition += 7;
+      doc.text(`Assunto: ${oficio.tema}`, margin, yPosition);
+      yPosition += 20;
+
+      // 5. Corpo do Texto
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(11);
+
+      const textoDividido = doc.splitTextToSize(oficio.texto_final, contentWidth);
+      doc.text(textoDividido, margin, yPosition);
+
+      // Calcular nova posição Y após o texto
+      const alturaTexto = textoDividido.length * 5; // Aprox 5pts por linha (se fontsize 11)
+      // Melhor usar doc.getTextDimensions ou estimativa. splitText retorna array de strings.
+      // O leading padrão é 1.15 * fontSize.
+      yPosition += (textoDividido.length * 11 * 1.15) / 2.835; // Convertendo pts para mm (aprox) ~> fator 0.35
+      // Maneira mais simples: incrementar por linha
+      yPosition = yPosition + (textoDividido.length * 5);
+
+      yPosition += 30; // Espaço para assinatura
+
+      // 6. Assinatura
+      // Verificar se cabe na página, senão adicionar nova página
+      if (yPosition > 250) {
+        doc.addPage();
+        yPosition = 40;
+      }
+
+      doc.line(pageWidth / 2 - 40, yPosition, pageWidth / 2 + 40, yPosition); // Linha assinatura
+      yPosition += 5;
+      doc.text(oficio.remetente.toUpperCase(), pageWidth / 2, yPosition, {
+        align: "center",
+      });
+      yPosition += 5;
+      doc.setFontSize(10);
+      doc.text(instituicaoConfig.nome, pageWidth / 2, yPosition, {
+        align: "center",
+      });
+
+      // 7. Rodapé (Data de Geração)
+      const pageCount = doc.internal.getNumberOfPages();
+      for (let i = 1; i <= pageCount; i++) {
+        doc.setPage(i);
+        doc.setFontSize(8);
+        doc.setTextColor(150);
+        doc.text(
+          `Gerado em ${new Date().toLocaleString("pt-BR")} - Sistema Formal Flow`,
+          pageWidth / 2,
+          doc.internal.pageSize.getHeight() - 10,
+          { align: "center" }
+        );
+      }
+
+      doc.save(`Oficio_${oficio.numero}_${oficio.ano}.pdf`);
+
+    } catch (error) {
+      console.error("Erro ao gerar PDF:", error);
+    } finally {
+      setGerandoPDF(false);
+    }
+  };
+
   return (
     <Layout>
       <div className="max-w-3xl mx-auto animate-fade-in">
@@ -136,10 +277,24 @@ export default function OficioDetalhe() {
               <a href={oficio.documento_url} target="_blank" rel="noopener noreferrer">
                 <Button className="btn-institucional gap-2">
                   <Download className="w-4 h-4" />
-                  Baixar PDF
+                  Anexo
                 </Button>
               </a>
             )}
+
+            <Button
+              variant="outline"
+              className="gap-2"
+              onClick={handleGerarPDF}
+              disabled={gerandoPDF}
+            >
+              {gerandoPDF ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <FileText className="w-4 h-4" />
+              )}
+              {gerandoPDF ? "Gerando..." : "Gerar PDF"}
+            </Button>
           </div>
 
           <h2 className="text-xl font-semibold text-foreground mb-6">
