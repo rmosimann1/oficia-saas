@@ -135,10 +135,9 @@ export default function OficioDetalhe() {
       const contentWidth = pageWidth - margin * 2;
       let yPosition = 20;
 
-      // 1. Carregar Logo (Prioriza Base64 embutido para evitar CORS/rede)
-      let logoBase64: string | null = (instituicaoConfig as any).logoBase64 || null;
-
-      if (!logoBase64 && instituicaoConfig.logoUrl) {
+      // 1. Carregar Logo (Async/Await Explícito)
+      let logoBase64: string | null = null;
+      if (instituicaoConfig.logoUrl) {
         logoBase64 = await loadLogoAsBase64(instituicaoConfig.logoUrl);
       }
 
