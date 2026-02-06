@@ -111,22 +111,6 @@ export default function OficioDetalhe() {
     if (!oficio) return;
     setGerandoPDF(true);
 
-    // 🔍 DEBUG – início do fluxo
-    console.log("PDF DEBUG: inicio handleGerarPDF");
-    console.log("PDF DEBUG: oficio id:", oficio.id);
-    console.log(
-      "PDF DEBUG: logoBase64 existe?",
-      Boolean((instituicaoConfig as any).logoBase64)
-    );
-    console.log(
-      "PDF DEBUG: inicio logoBase64:",
-      (instituicaoConfig as any).logoBase64?.slice(0, 30)
-    );
-    console.log(
-      "PDF DEBUG: tamanho logoBase64:",
-      (instituicaoConfig as any).logoBase64?.length
-    );
-
     // Função helper para carregar logo
     const loadLogoAsBase64 = async (url: string): Promise<string | null> => {
       try {
@@ -156,6 +140,9 @@ export default function OficioDetalhe() {
       if (instituicaoConfig.logoUrl) {
         logoBase64 = await loadLogoAsBase64(instituicaoConfig.logoUrl);
       }
+      console.log("logoUrl:", instituicaoConfig.logoUrl);
+      console.log("logoBase64 existe?", !!logoBase64);
+      console.log("prefixo base64:", logoBase64?.substring(0, 30));
 
       // Adicionar logo se carregou
       if (logoBase64 && logoBase64.startsWith("data:image")) {
