@@ -162,7 +162,7 @@ export default function OficioDetalhe() {
         const xLogo = (pageWidth - imgWidth) / 2;
 
         doc.addImage(logoBase64, "PNG", xLogo, yPosition, imgWidth, imgHeight);
-        yPosition += imgHeight + 15;
+        yPosition += imgHeight + 10;
       } else {
         console.warn("Logo não carregada ou inválida. Gerando PDF sem logo.");
       }
