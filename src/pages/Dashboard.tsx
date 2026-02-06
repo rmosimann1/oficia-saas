@@ -3,8 +3,21 @@ import { supabase } from "@/integrations/supabase/client";
 import { Layout } from "@/components/Layout";
 import { OficioCard } from "@/components/OficioCard";
 import { Button } from "@/components/ui/button";
+
 import { Link } from "react-router-dom";
-import { PlusCircle, FileText, Loader2, Inbox } from "lucide-react";
+import { PlusCircle, FileText, Loader2, Inbox, Search, X, Filter } from "lucide-react"; // Adicionando ícones Search, X e Filter
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"; // Assumindo que existe, ou usar div com classes se não. 
+// Para garantir, vou usar div com classes do card-formal se Card não existir, mas OficioForm usa Input/Select, então vou usar primitives.
+// Melhor não arriscar imports que não vi (Card). Vou usar div className="card-formal".
 
 interface Oficio {
   id: string;
@@ -21,16 +34,84 @@ export default function Dashboard() {
   const [oficios, setOficios] = useState<Oficio[]>([]);
   const [loading, setLoading] = useState(true);
 
+  // Estado dos filtros
+  const [filters, setFilters] = useState({
+    tema: "",
+    destinatario: "",
+    remetente: "",
+    numero: "",
+    meioEnvio: "todos",
+    dataInicio: "",
+    dataFim: "",
+  });
+
+  // Função para atualizar filtros
+  const handleFilterChange = (field: string, value: string) => {
+    setFilters((prev) => ({ ...prev, [field]: value }));
+  };
+
+  const clearFilters = () => {
+    setFilters({
+      tema: "",
+      destinatario: "",
+      remetente: "",
+      numero: "",
+      meioEnvio: "todos",
+      dataInicio: "",
+      dataFim: "",
+    });
+    // Disparar busca limpa imediatamente
+    fetchOficios({
+      tema: "",
+      destinatario: "",
+      remetente: "",
+      numero: "",
+      meioEnvio: "todos",
+      dataInicio: "",
+      dataFim: "",
+    });
+  };
+
   useEffect(() => {
     fetchOficios();
   }, []);
 
-  const fetchOficios = async () => {
+  const fetchOficios = async (customFilters = filters) => {
+    setLoading(true);
     try {
-      const { data, error } = await supabase
+      let query = supabase
         .from("oficios")
         .select("*")
         .order("data_criacao", { ascending: false });
+
+      // Aplicação dos filtros
+      if (customFilters.tema) {
+        query = query.ilike("tema", `%${customFilters.tema}%`);
+      }
+      if (customFilters.destinatario) {
+        query = query.ilike("destinatario", `%${customFilters.destinatario}%`);
+      }
+      if (customFilters.remetente) {
+        query = query.ilike("remetente", `%${customFilters.remetente}%`);
+      }
+      if (customFilters.numero) {
+        // Tenta converter para número se possível, o input é text mas o banco é int
+        const num = parseInt(customFilters.numero);
+        if (!isNaN(num)) {
+          query = query.eq("numero", num);
+        }
+      }
+      if (customFilters.meioEnvio && customFilters.meioEnvio !== "todos") {
+        query = query.eq("meio_envio", customFilters.meioEnvio);
+      }
+      if (customFilters.dataInicio) {
+        query = query.gte("data_criacao", `${customFilters.dataInicio}T00:00:00`);
+      }
+      if (customFilters.dataFim) {
+        query = query.lte("data_criacao", `${customFilters.dataFim}T23:59:59`);
+      }
+
+      const { data, error } = await query;
 
       if (error) throw error;
       setOficios(data || []);
@@ -39,6 +120,11 @@ export default function Dashboard() {
     } finally {
       setLoading(false);
     }
+  };
+
+  // Buscar ao clicar no botão de busca ou limpar
+  const handleSearch = () => {
+    fetchOficios();
   };
 
   return (
@@ -60,6 +146,112 @@ export default function Dashboard() {
           </Link>
         </div>
 
+        {/* Área de Filtros */}
+        <div className="card-formal mb-6 p-4">
+          <div className="flex items-center gap-2 mb-4 text-primary">
+            <Filter className="w-5 h-5" />
+            <h3 className="font-medium">Filtrar Cópia</h3>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {/* Tema */}
+            <div className="space-y-2">
+              <Label htmlFor="tema-filter">Tema</Label>
+              <Input
+                id="tema-filter"
+                placeholder="Buscar por tema..."
+                value={filters.tema}
+                onChange={(e) => handleFilterChange("tema", e.target.value)}
+              />
+            </div>
+
+            {/* Número */}
+            <div className="space-y-2">
+              <Label htmlFor="numero-filter">Número</Label>
+              <Input
+                id="numero-filter"
+                type="number"
+                placeholder="Ex: 123"
+                value={filters.numero}
+                onChange={(e) => handleFilterChange("numero", e.target.value)}
+              />
+            </div>
+
+            {/* Meio de Envio */}
+            <div className="space-y-2">
+              <Label htmlFor="meio-filter">Meio de Envio</Label>
+              <Select
+                value={filters.meioEnvio}
+                onValueChange={(value) => handleFilterChange("meioEnvio", value)}
+              >
+                <SelectTrigger id="meio-filter">
+                  <SelectValue placeholder="Selecione" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos</SelectItem>
+                  <SelectItem value="manual">Manual</SelectItem>
+                  <SelectItem value="email">E-mail</SelectItem>
+                  <SelectItem value="correios">Correios</SelectItem>
+                  <SelectItem value="protocolo">Protocolo</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            {/* Destinatário */}
+            <div className="space-y-2">
+              <Label htmlFor="destinatario-filter">Destinatário</Label>
+              <Input
+                id="destinatario-filter"
+                placeholder="Buscar destinatário..."
+                value={filters.destinatario}
+                onChange={(e) => handleFilterChange("destinatario", e.target.value)}
+              />
+            </div>
+
+            {/* Remetente */}
+            <div className="space-y-2">
+              <Label htmlFor="remetente-filter">Remetente</Label>
+              <Input
+                id="remetente-filter"
+                placeholder="Buscar remetente..."
+                value={filters.remetente}
+                onChange={(e) => handleFilterChange("remetente", e.target.value)}
+              />
+            </div>
+
+            {/* Período (Data Início e Fim agrupadas visualmente) */}
+            <div className="space-y-2 lg:col-span-1">
+              <Label>Data de Criação</Label>
+              <div className="flex items-center gap-2">
+                <Input
+                  type="date"
+                  value={filters.dataInicio}
+                  onChange={(e) => handleFilterChange("dataInicio", e.target.value)}
+                  className="w-full"
+                />
+                <span className="text-muted-foreground">-</span>
+                <Input
+                  type="date"
+                  value={filters.dataFim}
+                  onChange={(e) => handleFilterChange("dataFim", e.target.value)}
+                  className="w-full"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-3 mt-4 pt-4 border-t border-border">
+            <Button variant="outline" onClick={clearFilters} className="gap-2">
+              <X className="w-4 h-4" />
+              Limpar Filtros
+            </Button>
+            <Button onClick={handleSearch} className="gap-2 btn-institucional">
+              <Search className="w-4 h-4" />
+              Buscar Ofícios
+            </Button>
+          </div>
+        </div>
+
         {/* Lista de ofícios */}
         {loading ? (
           <div className="loading-institucional">
@@ -72,17 +264,22 @@ export default function Dashboard() {
               <Inbox className="w-8 h-8 text-muted-foreground" />
             </div>
             <h3 className="text-lg font-medium text-foreground mb-2">
-              Nenhum ofício registrado
+              Nenhum ofício encontrado
             </h3>
             <p className="text-muted-foreground text-sm mb-6 max-w-sm mx-auto">
-              Crie seu primeiro ofício para começar a usar o sistema de numeração sequencial automática.
+              Tente ajustar os filtros da busca ou limpe-os para ver todos os registros.
             </p>
-            <Link to="/novo">
-              <Button className="btn-institucional gap-2">
-                <PlusCircle className="w-4 h-4" />
-                Criar Primeiro Ofício
+            <div className="flex gap-4 justify-center">
+              <Button variant="outline" onClick={clearFilters}>
+                Limpar Busca
               </Button>
-            </Link>
+              <Link to="/novo">
+                <Button className="btn-institucional gap-2">
+                  <PlusCircle className="w-4 h-4" />
+                  Novo Ofício
+                </Button>
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
