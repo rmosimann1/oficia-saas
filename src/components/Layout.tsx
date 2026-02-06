@@ -1,7 +1,7 @@
- import { useAuth } from "@/hooks/useAuth";
- import { FileText, LogOut, PlusCircle, List } from "lucide-react";
- import { Link, useLocation } from "react-router-dom";
- import { Button } from "@/components/ui/button";
+import { useAuth } from "@/hooks/useAuth";
+import { FileText, LogOut, PlusCircle, List, Settings } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { Button } from "@/components/ui/button";
  
  interface LayoutProps {
    children: React.ReactNode;
@@ -33,28 +33,38 @@
                </div>
              </Link>
  
-             <nav className="flex items-center gap-2">
-               <Link to="/">
-                 <Button
-                   variant={isActive("/") ? "secondary" : "ghost"}
-                   size="sm"
-                   className="gap-2"
-                 >
-                   <List className="w-4 h-4" />
-                   <span className="hidden sm:inline">Ofícios</span>
-                 </Button>
-               </Link>
-               <Link to="/novo">
-                 <Button
-                   variant={isActive("/novo") ? "secondary" : "ghost"}
-                   size="sm"
-                   className="gap-2"
-                 >
-                   <PlusCircle className="w-4 h-4" />
-                   <span className="hidden sm:inline">Novo Ofício</span>
-                 </Button>
-               </Link>
-               <div className="w-px h-6 bg-border mx-1" />
+            <nav className="flex items-center gap-2">
+              <Link to="/">
+                <Button
+                  variant={isActive("/") ? "secondary" : "ghost"}
+                  size="sm"
+                  className="gap-2"
+                >
+                  <List className="w-4 h-4" />
+                  <span className="hidden sm:inline">Ofícios</span>
+                </Button>
+              </Link>
+              <Link to="/novo">
+                <Button
+                  variant={isActive("/novo") ? "secondary" : "ghost"}
+                  size="sm"
+                  className="gap-2"
+                >
+                  <PlusCircle className="w-4 h-4" />
+                  <span className="hidden sm:inline">Novo Ofício</span>
+                </Button>
+              </Link>
+              <Link to="/configuracoes/ia">
+                <Button
+                  variant={isActive("/configuracoes/ia") ? "secondary" : "ghost"}
+                  size="sm"
+                  className="gap-2"
+                >
+                  <Settings className="w-4 h-4" />
+                  <span className="hidden sm:inline">Configurações</span>
+                </Button>
+              </Link>
+              <div className="w-px h-6 bg-border mx-1" />
                <div className="flex items-center gap-3">
                  <span className="text-xs text-muted-foreground hidden md:block truncate max-w-[150px]">
                    {user?.email}
