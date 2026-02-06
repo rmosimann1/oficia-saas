@@ -102,7 +102,7 @@ export default function Dashboard() {
         }
       }
       if (customFilters.meioEnvio && customFilters.meioEnvio !== "todos") {
-        query = query.eq("meio_envio", customFilters.meioEnvio);
+        query = query.eq("meio_envio", customFilters.meioEnvio as "manual" | "email" | "correios" | "protocolo");
       }
       if (customFilters.dataInicio) {
         query = query.gte("data_criacao", `${customFilters.dataInicio}T00:00:00`);

@@ -7,6 +7,7 @@ import Dashboard from "./pages/Dashboard";
 import Auth from "./pages/Auth";
 import NovoOficio from "./pages/NovoOficio";
 import OficioDetalhe from "./pages/OficioDetalhe";
+import ConfiguracoesIA from "./pages/ConfiguracoesIA";
 import NotFound from "./pages/NotFound";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 
@@ -36,11 +37,19 @@ const App = () => (
               </ProtectedRoute>
             }
           />
-          <Route
+        <Route
             path="/oficio/:id"
             element={
               <ProtectedRoute>
                 <OficioDetalhe />
+              </ProtectedRoute>
+            }
+          />
+          <Route
+            path="/configuracoes/ia"
+            element={
+              <ProtectedRoute>
+                <ConfiguracoesIA />
               </ProtectedRoute>
             }
           />

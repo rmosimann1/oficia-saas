@@ -6,6 +6,18 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version",
 };
 
+const PROMPT_PADRAO = `Você é um redator institucional brasileiro especializado em redigir ofícios formais.
+
+Regras:
+- Use linguagem formal e objetiva
+- Siga o padrão de redação oficial brasileira
+- Inclua saudação inicial apropriada
+- Desenvolva o corpo do texto de forma clara e concisa
+- Inclua fecho formal (Atenciosamente, Respeitosamente, etc.)
+- NÃO inclua número do ofício, data, endereço ou assinatura - apenas o corpo do texto
+- O texto deve ter entre 3 e 6 parágrafos
+- Seja direto e evite redundâncias`;
+
 serve(async (req) => {
   // Handle CORS preflight
   if (req.method === "OPTIONS") {
@@ -18,16 +30,20 @@ serve(async (req) => {
       throw new Error("LOVABLE_API_KEY is not configured");
     }
 
-    const { tema, destinatario, remetente } = await req.json();
+    const { tema, promptInstitucional } = await req.json();
 
-    if (!tema || !destinatario || !remetente) {
+    if (!tema) {
       return new Response(
-        JSON.stringify({ error: "Campos obrigatórios: tema, destinatario, remetente" }),
+        JSON.stringify({ error: "Campo obrigatório: tema" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    console.log("Generating text suggestion for:", { tema, destinatario, remetente });
+    // Usar o prompt institucional fornecido ou o padrão
+    const promptFinal = promptInstitucional || PROMPT_PADRAO;
+
+    console.log("Generating text suggestion for tema:", tema);
+    console.log("Using institutional prompt:", promptFinal.substring(0, 100) + "...");
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -40,27 +56,15 @@ serve(async (req) => {
         messages: [
           {
             role: "system",
-            content: `Você é um redator institucional brasileiro especializado em redigir ofícios formais.
-
-Regras:
-- Use linguagem formal e objetiva
-- Siga o padrão de redação oficial brasileira
-- Inclua saudação inicial apropriada
-- Desenvolva o corpo do texto de forma clara e concisa
-- Inclua fecho formal (Atenciosamente, Respeitosamente, etc.)
-- NÃO inclua número do ofício, data, endereço ou assinatura - apenas o corpo do texto
-- O texto deve ter entre 3 e 6 parágrafos
-- Seja direto e evite redundâncias`,
+            content: promptFinal,
           },
           {
             role: "user",
-            content: `Redija o texto de um ofício com as seguintes informações:
+            content: `Tema do ofício: ${tema}
 
-Tema: ${tema}
-Destinatário: ${destinatario}
-Remetente: ${remetente}
-
-Gere apenas o corpo do texto do ofício, sem cabeçalho ou assinatura.`,
+Gere o texto de um ofício formal seguindo rigorosamente as instruções acima. 
+Retorne APENAS o corpo do texto, sem explicações, títulos técnicos ou metacomandos.
+O texto deve estar pronto para revisão humana.`,
           },
         ],
         temperature: 0.7,

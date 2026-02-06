@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
+import { useConfiguracoesIA } from "@/hooks/useConfiguracoesIA";
 import {
   Loader2,
   Sparkles,
@@ -34,6 +35,7 @@ interface FormData {
 export function OficioForm() {
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { getPromptInstitucional } = useConfiguracoesIA();
 
   const [formData, setFormData] = useState<FormData>({
     tema: "",
@@ -58,22 +60,25 @@ export function OficioForm() {
   };
 
   const gerarSugestaoIA = async () => {
-    if (!formData.tema || !formData.destinatario || !formData.remetente) {
+    // Validação obrigatória: apenas o campo Tema é necessário
+    if (!formData.tema.trim()) {
       toast({
         variant: "destructive",
-        title: "Campos obrigatórios",
-        description: "Preencha tema, destinatário e remetente antes de gerar sugestão.",
+        title: "Campo obrigatório",
+        description: "Para gerar uma sugestão com IA, preencha o campo Tema do Ofício.",
       });
       return;
     }
 
     setLoadingIA(true);
     try {
+      // Buscar o prompt institucional configurado
+      const promptInstitucional = await getPromptInstitucional();
+
       const { data, error } = await supabase.functions.invoke("gerar-sugestao", {
         body: {
-          tema: formData.tema,
-          destinatario: formData.destinatario,
-          remetente: formData.remetente,
+          tema: formData.tema.trim(),
+          promptInstitucional,
         },
       });
 
@@ -82,7 +87,7 @@ export function OficioForm() {
       setFormData((prev) => ({ ...prev, textoFinal: data.sugestao }));
       toast({
         title: "Sugestão gerada",
-        description: "Revise o texto antes de finalizar o ofício.",
+        description: "Revise o texto antes de finalizar o ofício. Este é apenas um rascunho.",
       });
     } catch (error: any) {
       console.error("Erro ao gerar sugestão:", error);
