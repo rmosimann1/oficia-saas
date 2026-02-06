@@ -111,6 +111,22 @@ export default function OficioDetalhe() {
     if (!oficio) return;
     setGerandoPDF(true);
 
+    // 🔍 DEBUG – início do fluxo
+    console.log("PDF DEBUG: inicio handleGerarPDF");
+    console.log("PDF DEBUG: oficio id:", oficio.id);
+    console.log(
+      "PDF DEBUG: logoBase64 existe?",
+      Boolean((instituicaoConfig as any).logoBase64)
+    );
+    console.log(
+      "PDF DEBUG: inicio logoBase64:",
+      (instituicaoConfig as any).logoBase64?.slice(0, 30)
+    );
+    console.log(
+      "PDF DEBUG: tamanho logoBase64:",
+      (instituicaoConfig as any).logoBase64?.length
+    );
+
     // Função helper para carregar logo
     const loadLogoAsBase64 = async (url: string): Promise<string | null> => {
       try {
