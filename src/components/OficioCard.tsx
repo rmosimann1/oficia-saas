@@ -61,7 +61,6 @@ export function OficioCard({
           </div>
           <div>
             <span className="numero-oficio">{numeroFormatado}</span>
-            <span className="badge-imutavel ml-2">Imutável</span>
           </div>
         </div>
         {documentoUrl && (
@@ -80,6 +79,10 @@ export function OficioCard({
         <div className="flex items-center gap-2">
           <User className="w-4 h-4 flex-shrink-0" />
           <span className="truncate">Para: {destinatario}</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <User className="w-4 h-4 flex-shrink-0" />
+          <span className="truncate">De: {remetente}</span>
         </div>
         <div className="flex items-center gap-2">
           <Send className="w-4 h-4 flex-shrink-0" />
