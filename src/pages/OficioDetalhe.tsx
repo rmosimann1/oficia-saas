@@ -111,6 +111,23 @@ export default function OficioDetalhe() {
     if (!oficio) return;
     setGerandoPDF(true);
 
+    // Função helper para carregar logo
+    const loadLogoAsBase64 = async (url: string): Promise<string | null> => {
+      try {
+        const response = await fetch(url);
+        const blob = await response.blob();
+        return new Promise((resolve) => {
+          const reader = new FileReader();
+          reader.onloadend = () => resolve(reader.result as string);
+          reader.onerror = () => resolve(null);
+          reader.readAsDataURL(blob);
+        });
+      } catch (error) {
+        console.error("Erro ao carregar logo:", error);
+        return null;
+      }
+    };
+
     try {
       const doc = new jsPDF();
       const pageWidth = doc.internal.pageSize.getWidth();
@@ -118,52 +135,33 @@ export default function OficioDetalhe() {
       const contentWidth = pageWidth - margin * 2;
       let yPosition = 20;
 
-      // 1. Carregar Logo (Convertendo para Base64)
-      try {
-        if (instituicaoConfig.logoUrl) {
-          // Função helper interna para converter URL em Base64
-          const getBase64ImageFromUrl = async (imageUrl: string) => {
-            const res = await fetch(imageUrl);
-            const blob = await res.blob();
+      // 1. Carregar Logo (Async/Await Explícito)
+      let logoBase64: string | null = null;
+      if (instituicaoConfig.logoUrl) {
+        logoBase64 = await loadLogoAsBase64(instituicaoConfig.logoUrl);
+      }
 
-            return new Promise<string>((resolve, reject) => {
-              const reader = new FileReader();
-              reader.addEventListener("load", () => {
-                resolve(reader.result as string);
-              }, false);
-              reader.onerror = () => {
-                return reject(this);
-              };
-              reader.readAsDataURL(blob);
-            });
-          };
+      // Adicionar logo se carregou
+      if (logoBase64 && logoBase64.startsWith("data:image")) {
+        console.log("Logo carregada com sucesso. Tamanho:", logoBase64.length);
 
-          const imgData = await getBase64ImageFromUrl(instituicaoConfig.logoUrl);
+        // Calcular dimensões (assumindo proporção ou fixo)
+        const imgWidth = 40;
+        // Para calcular aspect ratio real precisaríamos criar um Image, mas para simplicidade e rapidez vamos usar um aspect ratio fixo ou calcular assincronamente se vital.
+        // Dado o pedido de "não alterar layout", vamos manter a lógica anterior de renderizar.
+        // Mas o render anterior tinha await num Image(). Vamos simplificar para garantir fluxo.
+        // Se quisermos altura correta:
+        const imgProps = new Image();
+        imgProps.src = logoBase64;
+        await new Promise((resolve) => { imgProps.onload = resolve; }); // Esperar carregar props da imagem
 
-          // Ajuste de dimensões (estimado, pois dataUrl não tem width/height fácil sem carregar Image)
-          // Mas podemos criar um elemento Image para pegar as dimensões reais se precisarmos manter aspect ratio
-          const imgProps = new Image();
-          imgProps.src = imgData;
-          await new Promise((resolve) => { imgProps.onload = resolve; });
+        const imgHeight = (imgProps.height * imgWidth) / imgProps.width;
+        const xLogo = (pageWidth - imgWidth) / 2;
 
-          const imgWidth = 40;
-          const imgHeight = (imgProps.height * imgWidth) / imgProps.width;
-
-          // Centralizar logo
-          const xLogo = (pageWidth - imgWidth) / 2;
-
-          // Adicionar imagem base64 ao PDF
-          // 'PNG' é o formato seguro para tentar, mas dependendo da extensao na URL o jspdf as vezes pede formato exato
-          // Se for "data:image/png", jspdf detecta automático se não passar formato ou se passar corretamente.
-          // Vamos passar null no formato ou tentar detecção pelo base64.
-          // Para segurança, como a maioria das logos são PNG, vou setar PNG, mas se for JPG pode dar erro.
-          // O ideal é ver o mimetype do blob.
-          doc.addImage(imgData, "PNG", xLogo, yPosition, imgWidth, imgHeight);
-          yPosition += imgHeight + 5;
-        }
-      } catch (err) {
-        console.warn("Não foi possível carregar o logo via URL (CORS ou erro de rede):", err);
-        // Fallback: Tenta continuar sem logo
+        doc.addImage(logoBase64, "PNG", xLogo, yPosition, imgWidth, imgHeight);
+        yPosition += imgHeight + 5;
+      } else {
+        console.warn("Logo não carregada ou inválida. Gerando PDF sem logo.");
       }
 
       // 2. Cabeçalho Institucional
@@ -216,10 +214,9 @@ export default function OficioDetalhe() {
       doc.text(textoDividido, margin, yPosition);
 
       // Calcular nova posição Y após o texto
-      const alturaTexto = textoDividido.length * 5; // Aprox 5pts por linha (se fontsize 11)
+      // Aprox 5pts por linha (se fontsize 11)
       // Melhor usar doc.getTextDimensions ou estimativa. splitText retorna array de strings.
       // O leading padrão é 1.15 * fontSize.
-      yPosition += (textoDividido.length * 11 * 1.15) / 2.835; // Convertendo pts para mm (aprox) ~> fator 0.35
       // Maneira mais simples: incrementar por linha
       yPosition = yPosition + (textoDividido.length * 5);
 
