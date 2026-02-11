@@ -8,7 +8,7 @@ import { Badge } from "@/components/ui/badge";
 interface OficioCardProps {
   id: string;
   numeroFormatado: string;
-  tema: string;
+  assunto: string;
   destinatario: string;
   remetente: string;
   meioEnvio: string;
@@ -27,7 +27,7 @@ const meioEnvioLabels: Record<string, string> = {
 export function OficioCard({
   id,
   numeroFormatado,
-  tema,
+  assunto,
   destinatario,
   remetente,
   meioEnvio,
@@ -82,7 +82,7 @@ export function OficioCard({
         )}
       </div>
 
-      <h3 className="font-medium text-foreground mb-3 line-clamp-2">{tema}</h3>
+      <h3 className="font-medium text-foreground mb-3 line-clamp-2">{assunto}</h3>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 text-sm text-muted-foreground">
         <div className="flex items-center gap-2">

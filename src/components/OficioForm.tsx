@@ -26,6 +26,7 @@ type MeioEnvio = "manual" | "email" | "correios" | "protocolo";
 
 interface FormData {
   tema: string;
+  assunto: string;
   destinatario: string;
   remetente: string;
   meioEnvio: MeioEnvio;
@@ -39,6 +40,7 @@ export function OficioForm() {
 
   const [formData, setFormData] = useState<FormData>({
     tema: "",
+    assunto: "",
     destinatario: "",
     remetente: "",
     meioEnvio: "manual",
@@ -104,6 +106,7 @@ export function OficioForm() {
   const finalizarOficio = async () => {
     if (
       !formData.tema ||
+      !formData.assunto ||
       !formData.destinatario ||
       !formData.remetente ||
       !formData.textoFinal
@@ -124,6 +127,7 @@ export function OficioForm() {
         p_remetente: formData.remetente,
         p_meio_envio: formData.meioEnvio,
         p_texto_final: formData.textoFinal,
+        p_assunto: formData.assunto,
       });
 
       if (error) throw error;
@@ -197,9 +201,9 @@ export function OficioForm() {
 
       <div className="card-formal">
         <div className="space-y-5">
-          {/* Tema */}
+          {/* Tema (interno IA) */}
           <div className="space-y-2">
-            <Label htmlFor="tema">Tema *</Label>
+            <Label htmlFor="tema">Tema (interno IA) *</Label>
             <Input
               id="tema"
               placeholder="Ex: Solicitação de informações sobre processo"
@@ -207,6 +211,24 @@ export function OficioForm() {
               onChange={(e) => handleChange("tema", e.target.value)}
               disabled={loadingSubmit}
             />
+            <p className="text-xs text-muted-foreground">
+              Usado como contexto para a Sugestão IA. Não aparece no documento final.
+            </p>
+          </div>
+
+          {/* Assunto (exibido no ofício) */}
+          <div className="space-y-2">
+            <Label htmlFor="assunto">Assunto *</Label>
+            <Input
+              id="assunto"
+              placeholder="Ex: Solicitação de documentos - Proc. 001/2026"
+              value={formData.assunto}
+              onChange={(e) => handleChange("assunto", e.target.value)}
+              disabled={loadingSubmit}
+            />
+            <p className="text-xs text-muted-foreground">
+              Este texto será exibido como assunto no documento oficial.
+            </p>
           </div>
 
           {/* Destinatário */}
