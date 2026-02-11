@@ -23,6 +23,7 @@ interface Oficio {
   id: string;
   numero_formatado: string;
   tema: string;
+  assunto: string;
   destinatario: string;
   remetente: string;
   meio_envio: string;
@@ -115,7 +116,7 @@ export default function Dashboard() {
       const { data, error } = await query;
 
       if (error) throw error;
-      setOficios(data || []);
+      setOficios((data || []) as Oficio[]);
     } catch (error) {
       console.error("Erro ao carregar ofícios:", error);
     } finally {
@@ -289,7 +290,7 @@ export default function Dashboard() {
                 key={oficio.id}
                 id={oficio.id}
                 numeroFormatado={oficio.numero_formatado}
-                tema={oficio.tema}
+                assunto={oficio.assunto}
                 destinatario={oficio.destinatario}
                 remetente={oficio.remetente}
                 meioEnvio={oficio.meio_envio}

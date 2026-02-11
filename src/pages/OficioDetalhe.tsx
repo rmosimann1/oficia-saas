@@ -41,6 +41,7 @@ interface Oficio {
   ano: number;
   numero_formatado: string;
   tema: string;
+  assunto: string;
   destinatario: string;
   remetente: string;
   meio_envio: string;
@@ -259,7 +260,7 @@ export default function OficioDetalhe() {
       yPosition += 7;
       doc.text(`De: ${oficio.remetente}`, margin, yPosition);
       yPosition += 7;
-      doc.text(`Assunto: ${oficio.tema}`, margin, yPosition);
+      doc.text(`Assunto: ${oficio.assunto}`, margin, yPosition);
       yPosition += 20;
 
       // 5. Corpo do Texto
@@ -429,7 +430,7 @@ export default function OficioDetalhe() {
           </div>
 
           <h2 className="text-xl font-semibold text-foreground mb-6">
-            {oficio.tema}
+            {oficio.assunto}
           </h2>
 
           {/* Metadados */}
@@ -468,6 +469,16 @@ export default function OficioDetalhe() {
               </div>
             </div>
           </div>
+        </div>
+
+        {/* Tema (informativo) */}
+        <div className="card-formal mb-6">
+          <h3 className="text-sm font-medium text-muted-foreground mb-2">
+            Tema (prompt utilizado para geração)
+          </h3>
+          <p className="text-sm text-muted-foreground">
+            {oficio.tema}
+          </p>
         </div>
 
         {/* Texto do ofício */}

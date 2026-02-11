@@ -44,6 +44,7 @@ export type Database = {
       oficios: {
         Row: {
           ano: number
+          assunto: string
           created_by: string | null
           data_criacao: string
           destinatario: string
@@ -59,6 +60,7 @@ export type Database = {
         }
         Insert: {
           ano?: number
+          assunto?: string
           created_by?: string | null
           data_criacao?: string
           destinatario: string
@@ -74,6 +76,7 @@ export type Database = {
         }
         Update: {
           ano?: number
+          assunto?: string
           created_by?: string | null
           data_criacao?: string
           destinatario?: string
@@ -125,23 +128,42 @@ export type Database = {
           status: string
         }[]
       }
-      criar_oficio: {
-        Args: {
-          p_destinatario: string
-          p_documento_url?: string
-          p_meio_envio: Database["public"]["Enums"]["meio_envio"]
-          p_remetente: string
-          p_tema: string
-          p_texto_final: string
-        }
-        Returns: {
-          ano: number
-          data_criacao: string
-          id: string
-          numero: number
-          numero_formatado: string
-        }[]
-      }
+      criar_oficio:
+        | {
+            Args: {
+              p_destinatario: string
+              p_documento_url?: string
+              p_meio_envio: Database["public"]["Enums"]["meio_envio"]
+              p_remetente: string
+              p_tema: string
+              p_texto_final: string
+            }
+            Returns: {
+              ano: number
+              data_criacao: string
+              id: string
+              numero: number
+              numero_formatado: string
+            }[]
+          }
+        | {
+            Args: {
+              p_assunto?: string
+              p_destinatario: string
+              p_documento_url?: string
+              p_meio_envio: Database["public"]["Enums"]["meio_envio"]
+              p_remetente: string
+              p_tema: string
+              p_texto_final: string
+            }
+            Returns: {
+              ano: number
+              data_criacao: string
+              id: string
+              numero: number
+              numero_formatado: string
+            }[]
+          }
       get_next_oficio_number: { Args: { p_ano: number }; Returns: number }
     }
     Enums: {
