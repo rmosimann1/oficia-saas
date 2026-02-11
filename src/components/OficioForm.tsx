@@ -62,24 +62,32 @@ export function OficioForm() {
   };
 
   const gerarSugestaoIA = async () => {
-    // Validação obrigatória: apenas o campo Tema é necessário
     if (!formData.tema.trim()) {
       toast({
         variant: "destructive",
         title: "Campo obrigatório",
-        description: "Para gerar uma sugestão com IA, preencha o campo Tema do Ofício.",
+        description: "Preencha o campo Tema para gerar a Sugestão IA.",
+      });
+      return;
+    }
+
+    if (!formData.destinatario.trim()) {
+      toast({
+        variant: "destructive",
+        title: "Campo obrigatório",
+        description: "Preencha o campo Destinatário para gerar a Sugestão IA.",
       });
       return;
     }
 
     setLoadingIA(true);
     try {
-      // Buscar o prompt institucional configurado
       const promptInstitucional = await getPromptInstitucional();
 
       const { data, error } = await supabase.functions.invoke("gerar-sugestao", {
         body: {
           tema: formData.tema.trim(),
+          destinatario: formData.destinatario.trim(),
           promptInstitucional,
         },
       });
