@@ -30,20 +30,37 @@ serve(async (req) => {
       throw new Error("LOVABLE_API_KEY is not configured");
     }
 
-    const { tema, promptInstitucional } = await req.json();
+    const { tema, destinatario, promptInstitucional } = await req.json();
 
-    if (!tema) {
+    if (!tema || !destinatario) {
       return new Response(
-        JSON.stringify({ error: "Campo obrigatório: tema" }),
+        JSON.stringify({ error: "Campos obrigatórios: tema e destinatario" }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    // Usar o prompt institucional fornecido ou o padrão
-    const promptFinal = promptInstitucional || PROMPT_PADRAO;
+    const instrucoesIA = promptInstitucional || PROMPT_PADRAO;
 
-    console.log("Generating text suggestion for tema:", tema);
-    console.log("Using institutional prompt:", promptFinal.substring(0, 100) + "...");
+    console.log("Generating text for tema:", tema, "destinatario:", destinatario);
+
+    const userPrompt = `Você está redigindo um OFÍCIO institucional formal.
+
+Siga rigorosamente as instruções institucionais abaixo:
+
+${instrucoesIA}
+
+Contexto interno do documento (não mencionar explicitamente como "tema"):
+${tema}
+
+Destinatário do ofício:
+${destinatario}
+
+Gere apenas o corpo do ofício.
+Não inclua número, data ou assinatura.
+Não explique nada.
+Não inclua comentários.
+Use linguagem formal.
+Use estrutura adequada de ofício administrativo brasileiro.`;
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
@@ -55,16 +72,8 @@ serve(async (req) => {
         model: "google/gemini-3-flash-preview",
         messages: [
           {
-            role: "system",
-            content: promptFinal,
-          },
-          {
             role: "user",
-            content: `Tema do ofício: ${tema}
-
-Gere o texto de um ofício formal seguindo rigorosamente as instruções acima. 
-Retorne APENAS o corpo do texto, sem explicações, títulos técnicos ou metacomandos.
-O texto deve estar pronto para revisão humana.`,
+            content: userPrompt,
           },
         ],
         temperature: 0.7,
