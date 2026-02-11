@@ -339,8 +339,7 @@ export default function OficioDetalhe() {
             <AlertTriangle className="h-4 w-4" />
             <AlertTitle>Ofício Cancelado</AlertTitle>
             <AlertDescription>
-              Este ofício foi cancelado e não tem mais validade jurídica.
-              Ações de edição e novas movimentações estão bloqueadas.
+              Este ofício foi cancelado e não tem mais validade.
             </AlertDescription>
           </Alert>
         )}
