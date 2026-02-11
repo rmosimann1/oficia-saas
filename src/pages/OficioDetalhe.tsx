@@ -397,34 +397,7 @@ export default function OficioDetalhe() {
                   {gerandoPDF ? "Gerando..." : "Gerar PDF"}
                 </Button>
 
-                {oficio.status === "ativo" && (
-                  <AlertDialog>
-                    <AlertDialogTrigger asChild>
-                      <Button variant="destructive" className="gap-2">
-                        <XCircle className="w-4 h-4" />
-                        Cancelar Ofício
-                      </Button>
-                    </AlertDialogTrigger>
-                    <AlertDialogContent>
-                      <AlertDialogHeader>
-                        <AlertDialogTitle>Cancelar Ofício</AlertDialogTitle>
-                        <AlertDialogDescription>
-                          Tem certeza que deseja cancelar este ofício? Esta ação é irreversível e tornará o documento inválido.
-                        </AlertDialogDescription>
-                      </AlertDialogHeader>
-                      <AlertDialogFooter>
-                        <AlertDialogCancel>Voltar</AlertDialogCancel>
-                        <AlertDialogAction
-                          onClick={handleCancelarOficio}
-                          className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
-                          disabled={cancelando}
-                        >
-                          {cancelando ? "Cancelando..." : "Sim, cancelar ofício"}
-                        </AlertDialogAction>
-                      </AlertDialogFooter>
-                    </AlertDialogContent>
-                  </AlertDialog>
-                )}
+
               </div>
             </div>
           </div>
@@ -495,6 +468,38 @@ export default function OficioDetalhe() {
             {oficio.texto_final}
           </div>
         </div>
+
+        {/* Botão de Cancelamento Centralizado */}
+        {oficio.status === "ativo" && (
+          <div className="flex justify-center mt-8">
+            <AlertDialog>
+              <AlertDialogTrigger asChild>
+                <Button variant="destructive" className="gap-2">
+                  <XCircle className="w-4 h-4" />
+                  Cancelar Ofício
+                </Button>
+              </AlertDialogTrigger>
+              <AlertDialogContent>
+                <AlertDialogHeader>
+                  <AlertDialogTitle>Cancelar Ofício</AlertDialogTitle>
+                  <AlertDialogDescription>
+                    Tem certeza que deseja cancelar este ofício? Esta ação é irreversível e tornará o documento inválido.
+                  </AlertDialogDescription>
+                </AlertDialogHeader>
+                <AlertDialogFooter>
+                  <AlertDialogCancel>Voltar</AlertDialogCancel>
+                  <AlertDialogAction
+                    onClick={handleCancelarOficio}
+                    className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+                    disabled={cancelando}
+                  >
+                    {cancelando ? "Cancelando..." : "Sim, cancelar ofício"}
+                  </AlertDialogAction>
+                </AlertDialogFooter>
+              </AlertDialogContent>
+            </AlertDialog>
+          </div>
+        )}
       </div>
     </Layout>
   );
