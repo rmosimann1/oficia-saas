@@ -3,10 +3,12 @@ import { useParams, useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 import { format } from "date-fns";
 import { ptBR } from "date-fns/locale";
 import { jsPDF } from "jspdf";
 import { instituicaoConfig } from "@/config/institucional";
+import { useToast } from "@/hooks/use-toast";
 import {
   ArrowLeft,
   Download,
@@ -16,7 +18,22 @@ import {
   Calendar,
   Loader2,
   FileText,
+  AlertTriangle,
+  XCircle,
+  CheckCircle2,
 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 
 interface Oficio {
   id: string;
@@ -30,6 +47,7 @@ interface Oficio {
   texto_final: string;
   data_criacao: string;
   documento_url: string | null;
+  status: "ativo" | "cancelado";
 }
 
 const meioEnvioLabels: Record<string, string> = {
@@ -42,9 +60,11 @@ const meioEnvioLabels: Record<string, string> = {
 export default function OficioDetalhe() {
   const { id } = useParams();
   const navigate = useNavigate();
+  const { toast } = useToast();
   const [oficio, setOficio] = useState<Oficio | null>(null);
   const [loading, setLoading] = useState(true);
   const [gerandoPDF, setGerandoPDF] = useState(false);
+  const [cancelando, setCancelando] = useState(false);
 
   useEffect(() => {
     if (id) {
@@ -61,11 +81,44 @@ export default function OficioDetalhe() {
         .single();
 
       if (error) throw error;
-      setOficio(data);
+      setOficio(data as Oficio);
     } catch (error) {
       console.error("Erro ao carregar ofício:", error);
+      toast({
+        variant: "destructive",
+        title: "Erro ao carregar",
+        description: "Não foi possível carregar os dados do ofício.",
+      });
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleCancelarOficio = async () => {
+    if (!oficio) return;
+
+    setCancelando(true);
+    try {
+      const { error } = await supabase.rpc("cancelar_oficio", {
+        p_id: oficio.id,
+      });
+
+      if (error) throw error;
+
+      setOficio({ ...oficio, status: "cancelado" });
+      toast({
+        title: "Ofício cancelado",
+        description: "O ofício foi cancelado com sucesso.",
+      });
+    } catch (error) {
+      console.error("Erro ao cancelar ofício:", error);
+      toast({
+        variant: "destructive",
+        title: "Erro ao cancelar",
+        description: "Não foi possível cancelar o ofício. Tente novamente.",
+      });
+    } finally {
+      setCancelando(false);
     }
   };
 
@@ -140,20 +193,11 @@ export default function OficioDetalhe() {
       if (instituicaoConfig.logoUrl) {
         logoBase64 = await loadLogoAsBase64(instituicaoConfig.logoUrl);
       }
-      console.log("logoUrl:", instituicaoConfig.logoUrl);
-      console.log("logoBase64 existe?", !!logoBase64);
-      console.log("prefixo base64:", logoBase64?.substring(0, 30));
 
       // Adicionar logo se carregou
       if (logoBase64 && logoBase64.startsWith("data:image")) {
-        console.log("Logo carregada com sucesso. Tamanho:", logoBase64.length);
-
         // Calcular dimensões (assumindo proporção ou fixo)
         const imgWidth = 40;
-        // Para calcular aspect ratio real precisaríamos criar um Image, mas para simplicidade e rapidez vamos usar um aspect ratio fixo ou calcular assincronamente se vital.
-        // Dado o pedido de "não alterar layout", vamos manter a lógica anterior de renderizar.
-        // Mas o render anterior tinha await num Image(). Vamos simplificar para garantir fluxo.
-        // Se quisermos altura correta:
         const imgProps = new Image();
         imgProps.src = logoBase64;
         await new Promise((resolve) => { imgProps.onload = resolve; }); // Esperar carregar props da imagem
@@ -163,8 +207,6 @@ export default function OficioDetalhe() {
 
         doc.addImage(logoBase64, "PNG", xLogo, yPosition, imgWidth, imgHeight);
         yPosition += imgHeight + 10;
-      } else {
-        console.warn("Logo não carregada ou inválida. Gerando PDF sem logo.");
       }
 
       // 2. Cabeçalho Institucional
@@ -185,6 +227,17 @@ export default function OficioDetalhe() {
       // Linha separadora
       doc.setLineWidth(0.5);
       doc.line(margin, yPosition - 10, pageWidth - margin, yPosition - 10);
+
+      // Marca d'água de Cancelado se necessário
+      if (oficio.status === "cancelado") {
+        doc.setTextColor(255, 0, 0);
+        doc.setFontSize(40);
+        doc.text("CANCELADO", pageWidth / 2, yPosition + 50, {
+          align: "center",
+          angle: 45,
+        });
+        doc.setTextColor(0, 0, 0); // Restaurar cor preta
+      }
 
       // 3. Dados do Ofício (Número e Data)
       doc.setFont("helvetica", "bold");
@@ -217,10 +270,6 @@ export default function OficioDetalhe() {
       doc.text(textoDividido, margin, yPosition);
 
       // Calcular nova posição Y após o texto
-      // Aprox 5pts por linha (se fontsize 11)
-      // Melhor usar doc.getTextDimensions ou estimativa. splitText retorna array de strings.
-      // O leading padrão é 1.15 * fontSize.
-      // Maneira mais simples: incrementar por linha
       yPosition = yPosition + (textoDividido.length * 5);
 
       yPosition += 30; // Espaço para assinatura
@@ -261,6 +310,11 @@ export default function OficioDetalhe() {
 
     } catch (error) {
       console.error("Erro ao gerar PDF:", error);
+      toast({
+        variant: "destructive",
+        title: "Erro ao gerar PDF",
+        description: "Ocorreu um erro ao gerar o documento.",
+      });
     } finally {
       setGerandoPDF(false);
     }
@@ -268,7 +322,7 @@ export default function OficioDetalhe() {
 
   return (
     <Layout>
-      <div className="max-w-3xl mx-auto animate-fade-in">
+      <div className="max-w-3xl mx-auto animate-fade-in relative">
         {/* Voltar */}
         <Button
           variant="ghost"
@@ -279,43 +333,100 @@ export default function OficioDetalhe() {
           Voltar à listagem
         </Button>
 
+        {/* Aviso de Cancelamento */}
+        {oficio.status === "cancelado" && (
+          <Alert variant="destructive" className="mb-6 border-red-200 bg-red-50 text-red-900">
+            <AlertTriangle className="h-4 w-4" />
+            <AlertTitle>Ofício Cancelado</AlertTitle>
+            <AlertDescription>
+              Este ofício foi cancelado e não tem mais validade jurídica.
+              Ações de edição e novas movimentações estão bloqueadas.
+            </AlertDescription>
+          </Alert>
+        )}
+
         {/* Header do ofício */}
-        <div className="card-formal mb-6">
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-            <div className="flex items-center gap-4">
-              <div className="p-3 rounded-lg bg-institucional-light">
-                <FileText className="w-6 h-6 text-primary" />
-              </div>
-              <div>
-                <span className="numero-oficio-lg">{oficio.numero_formatado}</span>
-                <div className="mt-1">
-                  <span className="badge-imutavel">Registro imutável</span>
+        <div className={`card-formal mb-6 ${oficio.status === "cancelado" ? "border-red-200 opacity-90" : ""}`}>
+          <div className="flex flex-col gap-4 mb-6">
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+              <div className="flex items-center gap-4">
+                <div className={`p-3 rounded-lg ${oficio.status === "cancelado" ? "bg-red-100" : "bg-institucional-light"}`}>
+                  <FileText className={`w-6 h-6 ${oficio.status === "cancelado" ? "text-red-600" : "text-primary"}`} />
+                </div>
+                <div>
+                  <div className="flex items-center gap-3">
+                    <span className="numero-oficio-lg">{oficio.numero_formatado}</span>
+                    <Badge
+                      variant={oficio.status === "cancelado" ? "destructive" : "default"}
+                      className={oficio.status === "ativo" ? "bg-green-600 hover:bg-green-700" : ""}
+                    >
+                      {oficio.status === "cancelado" ? (
+                        <span className="flex items-center gap-1"><XCircle className="w-3 h-3" /> CANCELADO</span>
+                      ) : (
+                        <span className="flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> ATIVO</span>
+                      )}
+                    </Badge>
+                  </div>
+                  <div className="mt-1">
+                    <span className="badge-imutavel">Registro imutável</span>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {oficio.documento_url && (
-              <a href={oficio.documento_url} target="_blank" rel="noopener noreferrer">
-                <Button className="btn-institucional gap-2">
-                  <Download className="w-4 h-4" />
-                  Anexo
+              <div className="flex gap-2 flex-wrap">
+                {oficio.documento_url && (
+                  <a href={oficio.documento_url} target="_blank" rel="noopener noreferrer">
+                    <Button className="btn-institucional gap-2">
+                      <Download className="w-4 h-4" />
+                      Anexo
+                    </Button>
+                  </a>
+                )}
+
+                <Button
+                  variant="outline"
+                  className="gap-2"
+                  onClick={handleGerarPDF}
+                  disabled={gerandoPDF}
+                >
+                  {gerandoPDF ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : (
+                    <FileText className="w-4 h-4" />
+                  )}
+                  {gerandoPDF ? "Gerando..." : "Gerar PDF"}
                 </Button>
-              </a>
-            )}
 
-            <Button
-              variant="outline"
-              className="gap-2"
-              onClick={handleGerarPDF}
-              disabled={gerandoPDF}
-            >
-              {gerandoPDF ? (
-                <Loader2 className="w-4 h-4 animate-spin" />
-              ) : (
-                <FileText className="w-4 h-4" />
-              )}
-              {gerandoPDF ? "Gerando..." : "Gerar PDF"}
-            </Button>
+                {oficio.status === "ativo" && (
+                  <AlertDialog>
+                    <AlertDialogTrigger asChild>
+                      <Button variant="destructive" className="gap-2">
+                        <XCircle className="w-4 h-4" />
+                        Cancelar Ofício
+                      </Button>
+                    </AlertDialogTrigger>
+                    <AlertDialogContent>
+                      <AlertDialogHeader>
+                        <AlertDialogTitle>Cancelar Ofício</AlertDialogTitle>
+                        <AlertDialogDescription>
+                          Tem certeza que deseja cancelar este ofício? Esta ação é irreversível e tornará o documento inválido.
+                        </AlertDialogDescription>
+                      </AlertDialogHeader>
+                      <AlertDialogFooter>
+                        <AlertDialogCancel>Voltar</AlertDialogCancel>
+                        <AlertDialogAction
+                          onClick={handleCancelarOficio}
+                          className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
+                          disabled={cancelando}
+                        >
+                          {cancelando ? "Cancelando..." : "Sim, cancelar ofício"}
+                        </AlertDialogAction>
+                      </AlertDialogFooter>
+                    </AlertDialogContent>
+                  </AlertDialog>
+                )}
+              </div>
+            </div>
           </div>
 
           <h2 className="text-xl font-semibold text-foreground mb-6">
@@ -361,11 +472,16 @@ export default function OficioDetalhe() {
         </div>
 
         {/* Texto do ofício */}
-        <div className="card-formal">
+        <div className={`card-formal ${oficio.status === "cancelado" ? "opacity-75" : ""}`}>
           <h3 className="text-sm font-medium text-muted-foreground mb-4">
             Texto do Ofício
           </h3>
-          <div className="prose prose-sm max-w-none text-foreground whitespace-pre-wrap">
+          <div className="prose prose-sm max-w-none text-foreground whitespace-pre-wrap relative">
+            {oficio.status === "cancelado" && (
+              <div className="absolute inset-0 flex items-center justify-center opacity-10 pointer-events-none select-none overflow-hidden">
+                <span className="text-9xl font-bold text-red-500 transform -rotate-12">CANCELADO</span>
+              </div>
+            )}
             {oficio.texto_final}
           </div>
         </div>
