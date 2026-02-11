@@ -28,6 +28,7 @@ interface Oficio {
   meio_envio: string;
   data_criacao: string;
   documento_url: string | null;
+  status: "ativo" | "cancelado";
 }
 
 export default function Dashboard() {
@@ -294,6 +295,7 @@ export default function Dashboard() {
                 meioEnvio={oficio.meio_envio}
                 dataCriacao={oficio.data_criacao}
                 documentoUrl={oficio.documento_url}
+                status={oficio.status}
               />
             ))}
           </div>

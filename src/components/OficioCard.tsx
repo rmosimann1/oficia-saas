@@ -3,6 +3,7 @@ import { ptBR } from "date-fns/locale";
 import { FileText, Download, User, Calendar, Send } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
+import { Badge } from "@/components/ui/badge";
 
 interface OficioCardProps {
   id: string;
@@ -13,6 +14,7 @@ interface OficioCardProps {
   meioEnvio: string;
   dataCriacao: string;
   documentoUrl?: string | null;
+  status: "ativo" | "cancelado";
 }
 
 const meioEnvioLabels: Record<string, string> = {
@@ -31,6 +33,7 @@ export function OficioCard({
   meioEnvio,
   dataCriacao,
   documentoUrl,
+  status,
 }: OficioCardProps) {
   // Garantir que a data seja exibida em UTC-3
   // A dataCriacao é esperada em UTC. Para exibi-la em UTC-3,
@@ -49,19 +52,25 @@ export function OficioCard({
     year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
+    second: "2-digit",
     timeZone: "America/Sao_Paulo",
   }).format(date);
 
   return (
-    <div className="card-formal hover:shadow-md transition-shadow animate-fade-in">
+    <div className={`card-formal hover:shadow-md transition-shadow animate-fade-in relative ${status === 'cancelado' ? 'opacity-75 border-red-100 bg-red-50/10' : ''}`}>
       <div className="flex items-start justify-between gap-4 mb-4">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-institucional-light">
-            <FileText className="w-5 h-5 text-primary" />
+          <div className={`p-2 rounded-lg ${status === 'cancelado' ? 'bg-red-100' : 'bg-institucional-light'}`}>
+            <FileText className={`w-5 h-5 ${status === 'cancelado' ? 'text-red-500' : 'text-primary'}`} />
           </div>
           <div>
             <span className="numero-oficio">{numeroFormatado}</span>
           </div>
+          {status === 'cancelado' && (
+            <Badge variant="outline" className="text-[10px] px-2 py-0 h-5 border-red-200 text-red-600 bg-red-50 ml-1 font-normal">
+              Cancelado
+            </Badge>
+          )}
         </div>
         {documentoUrl && (
           <a href={documentoUrl} target="_blank" rel="noopener noreferrer">
