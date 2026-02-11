@@ -5,3 +5,4 @@ export const instituicaoConfig = {
     logoUrl: "https://raw.githubusercontent.com/rmosimann1/recursos-acaert/refs/heads/main/logo_ACAERT_pdf-oficio.png",
     endereco: "Av. Eng. Max de Souza, 906 - 1º Andar, Coqueiros - Florianópolis/SC",
 };
+// URL do github rmosimann1
