@@ -6,3 +6,4 @@ export const instituicaoConfig = {
     endereco: "Av. Eng. Max de Souza, 906 - 1º Andar, Coqueiros - Florianópolis/SC",
 };
 // URL do github rmosimann1
+// force lovable rebuild
