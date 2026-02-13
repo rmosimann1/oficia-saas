@@ -223,7 +223,7 @@ export default function OficioDetalhe() {
       doc.text(instituicaoConfig.endereco, pageWidth / 2, yPosition, {
         align: "center",
       });
-      yPosition += 15;
+      yPosition += 20;
 
       // Linha separadora
       doc.setLineWidth(0.5);
@@ -252,7 +252,7 @@ export default function OficioDetalhe() {
         yPosition,
         { align: "right" }
       );
-      yPosition += 12;
+      yPosition += 20;
 
       // 4. Metadados (Para/De)
       doc.setFontSize(11);
@@ -261,7 +261,7 @@ export default function OficioDetalhe() {
       doc.text(`De: ${oficio.remetente}`, margin, yPosition);
       yPosition += 7;
       doc.text(`Assunto: ${oficio.assunto}`, margin, yPosition);
-      yPosition += 12;
+      yPosition += 20;
 
       // 5. Corpo do Texto
       doc.setFont("helvetica", "normal");
