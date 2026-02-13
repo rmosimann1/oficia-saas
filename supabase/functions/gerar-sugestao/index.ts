@@ -1,4 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
+export const config = { verify_jwt: true };
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -30,18 +33,74 @@ serve(async (req) => {
       throw new Error("LOVABLE_API_KEY is not configured");
     }
 
+    const authHeader = req.headers.get("Authorization");
+    if (!authHeader) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const supabaseClient = createClient(
+      Deno.env.get("SUPABASE_URL") ?? "",
+      Deno.env.get("SUPABASE_ANON_KEY") ?? "",
+      {
+        global: { headers: { Authorization: authHeader } },
+      }
+    );
+
+    const {
+      data: { user },
+    } = await supabaseClient.auth.getUser();
+
+    if (!user) {
+      return new Response(JSON.stringify({ error: "Unauthorized" }), {
+        status: 401,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
     const { tema, destinatario, promptInstitucional } = await req.json();
 
-    if (!tema || !destinatario) {
+    // Validation & Sanitization
+    if (!tema || typeof tema !== "string" || tema.trim().length === 0) {
       return new Response(
-        JSON.stringify({ error: "Campos obrigatórios: tema e destinatario" }),
+        JSON.stringify({ error: "Tema é obrigatório." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    if (tema.length > 600) {
+      return new Response(
+        JSON.stringify({ error: "Tema muito longo (max 300 caracteres)." }),
         { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
       );
     }
 
-    const instrucoesIA = promptInstitucional || PROMPT_PADRAO;
+    if (!destinatario || typeof destinatario !== "string" || destinatario.trim().length === 0) {
+      return new Response(
+        JSON.stringify({ error: "Destinatário é obrigatório." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+    if (destinatario.length > 200) {
+      return new Response(
+        JSON.stringify({ error: "Destinatário muito longo (max 200 caracteres)." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
-    console.log("Generating text for tema:", tema, "destinatario:", destinatario);
+    if (promptInstitucional && (typeof promptInstitucional !== "string" || promptInstitucional.length > 15000)) {
+      return new Response(
+        JSON.stringify({ error: "Prompt Institucional inválido ou muito longo (max 2000 caracteres)." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
+
+    const temaSanitized = tema.trim();
+    const destinatarioSanitized = destinatario.trim();
+    const instrucoesIA = (promptInstitucional && promptInstitucional.trim()) || PROMPT_PADRAO;
+
+    console.log("Generating text for user:", user.id, "tema:", temaSanitized);
 
     const userPrompt = `Você está redigindo um OFÍCIO institucional formal.
 
@@ -50,10 +109,10 @@ Siga rigorosamente as instruções institucionais abaixo:
 ${instrucoesIA}
 
 Contexto interno do documento (não mencionar explicitamente como "tema"):
-${tema}
+${temaSanitized}
 
 Destinatário do ofício:
-${destinatario}
+${destinatarioSanitized}
 
 Gere apenas o corpo do ofício.
 Não inclua número, data ou assinatura.
@@ -61,6 +120,13 @@ Não explique nada.
 Não inclua comentários.
 Use linguagem formal.
 Use estrutura adequada de ofício administrativo brasileiro.`;
+
+    if (userPrompt.length > 16000) {
+      return new Response(
+        JSON.stringify({ error: "O prompt gerado é muito longo. Por favor, reduza o tamanho das entradas." }),
+        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+      );
+    }
 
     const response = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST",
