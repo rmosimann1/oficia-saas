@@ -252,7 +252,7 @@ export default function OficioDetalhe() {
         yPosition,
         { align: "right" }
       );
-      yPosition += 20;
+      yPosition += 17;
 
       // 4. Metadados (Para/De)
       doc.setFontSize(11);
@@ -261,7 +261,7 @@ export default function OficioDetalhe() {
       doc.text(`De: ${oficio.remetente}`, margin, yPosition);
       yPosition += 7;
       doc.text(`Assunto: ${oficio.assunto}`, margin, yPosition);
-      yPosition += 20;
+      yPosition += 17;
 
       // 5. Corpo do Texto
       doc.setFont("helvetica", "normal");
@@ -273,7 +273,7 @@ export default function OficioDetalhe() {
       // Calcular nova posição Y após o texto
       yPosition = yPosition + (textoDividido.length * 5);
 
-      yPosition += 15; // Espaço para assinatura
+      yPosition += 13; // Espaço para assinatura
 
       // 6. Assinatura
       // Verificar se cabe na página, senão adicionar nova página
