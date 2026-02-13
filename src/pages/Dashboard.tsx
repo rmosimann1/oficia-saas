@@ -3,6 +3,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { Layout } from "@/components/Layout";
 import { OficioCard } from "@/components/OficioCard";
 import { Button } from "@/components/ui/button";
+import { useToast } from "@/hooks/use-toast";
 
 import { Link } from "react-router-dom";
 import { PlusCircle, FileText, Loader2, Inbox, Search, X, Filter } from "lucide-react"; // Adicionando ícones Search, X e Filter
@@ -35,9 +36,11 @@ interface Oficio {
 export default function Dashboard() {
   const [oficios, setOficios] = useState<Oficio[]>([]);
   const [loading, setLoading] = useState(true);
+  const { toast } = useToast();
 
   // Estado dos filtros
   const [filters, setFilters] = useState({
+    assunto: "",
     tema: "",
     destinatario: "",
     remetente: "",
@@ -54,6 +57,7 @@ export default function Dashboard() {
 
   const clearFilters = () => {
     setFilters({
+      assunto: "",
       tema: "",
       destinatario: "",
       remetente: "",
@@ -64,6 +68,7 @@ export default function Dashboard() {
     });
     // Disparar busca limpa imediatamente
     fetchOficios({
+      assunto: "",
       tema: "",
       destinatario: "",
       remetente: "",
@@ -87,6 +92,9 @@ export default function Dashboard() {
         .order("data_criacao", { ascending: false });
 
       // Aplicação dos filtros
+      if (customFilters.assunto) {
+        query = query.ilike("assunto", `%${customFilters.assunto}%`);
+      }
       if (customFilters.tema) {
         query = query.ilike("tema", `%${customFilters.tema}%`);
       }
@@ -97,10 +105,21 @@ export default function Dashboard() {
         query = query.ilike("remetente", `%${customFilters.remetente}%`);
       }
       if (customFilters.numero) {
-        // Tenta converter para número se possível, o input é text mas o banco é int
-        const num = parseInt(customFilters.numero);
-        if (!isNaN(num)) {
-          query = query.eq("numero", num);
+        const result = parseNumeroFiltro(customFilters.numero);
+        if (result.type === "error") {
+          toast({
+            variant: "destructive",
+            title: "Filtro de número inválido",
+            description: "Use: 7,12,15 (lista) ou 1-20 (intervalo)",
+          });
+          setLoading(false);
+          return;
+        }
+
+        if (result.type === "lista" && result.values) {
+          query = query.in("numero", result.values);
+        } else if (result.type === "intervalo" && result.start !== undefined && result.end !== undefined) {
+          query = query.gte("numero", result.start).lte("numero", result.end);
         }
       }
       if (customFilters.meioEnvio && customFilters.meioEnvio !== "todos") {
@@ -127,6 +146,33 @@ export default function Dashboard() {
   // Buscar ao clicar no botão de busca ou limpar
   const handleSearch = () => {
     fetchOficios();
+  };
+
+  const parseNumeroFiltro = (input: string): { type: "lista" | "intervalo" | "error"; values?: number[]; start?: number; end?: number } => {
+    const cleanInput = input.replace(/\s/g, "");
+
+    // Lista separada por vírgula
+    if (cleanInput.includes(",")) {
+      const parts = cleanInput.split(",");
+      const numbers = parts.map((p) => parseInt(p, 10));
+      if (numbers.some(isNaN)) return { type: "error" };
+      return { type: "lista", values: numbers };
+    }
+
+    // Intervalo com traço
+    if (cleanInput.includes("-")) {
+      const parts = cleanInput.split("-");
+      if (parts.length !== 2) return { type: "error" };
+      const start = parseInt(parts[0], 10);
+      const end = parseInt(parts[1], 10);
+      if (isNaN(start) || isNaN(end) || start > end) return { type: "error" };
+      return { type: "intervalo", start, end };
+    }
+
+    // Número único
+    const num = parseInt(cleanInput, 10);
+    if (isNaN(num)) return { type: "error" };
+    return { type: "lista", values: [num] };
   };
 
   return (
@@ -156,6 +202,17 @@ export default function Dashboard() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {/* Assunto */}
+            <div className="space-y-2">
+              <Label htmlFor="assunto-filter">Assunto</Label>
+              <Input
+                id="assunto-filter"
+                placeholder="Buscar por assunto..."
+                value={filters.assunto}
+                onChange={(e) => handleFilterChange("assunto", e.target.value)}
+              />
+            </div>
+
             {/* Tema */}
             <div className="space-y-2">
               <Label htmlFor="tema-filter">Tema</Label>
@@ -172,8 +229,8 @@ export default function Dashboard() {
               <Label htmlFor="numero-filter">Número</Label>
               <Input
                 id="numero-filter"
-                type="number"
-                placeholder="Ex: 123"
+                type="text"
+                placeholder="Ex: 7,12,15 ou 1-20"
                 value={filters.numero}
                 onChange={(e) => handleFilterChange("numero", e.target.value)}
               />
