@@ -185,7 +185,7 @@ export default function OficioDetalhe() {
     try {
       const doc = new jsPDF();
       const pageWidth = doc.internal.pageSize.getWidth();
-      const margin = 25;
+      const margin = 20;
       const contentWidth = pageWidth - margin * 2;
       let yPosition = 20;
 
@@ -223,7 +223,7 @@ export default function OficioDetalhe() {
       doc.text(instituicaoConfig.endereco, pageWidth / 2, yPosition, {
         align: "center",
       });
-      yPosition += 20;
+      yPosition += 15;
 
       // Linha separadora
       doc.setLineWidth(0.5);
@@ -252,7 +252,7 @@ export default function OficioDetalhe() {
         yPosition,
         { align: "right" }
       );
-      yPosition += 20;
+      yPosition += 12;
 
       // 4. Metadados (Para/De)
       doc.setFontSize(11);
@@ -261,7 +261,7 @@ export default function OficioDetalhe() {
       doc.text(`De: ${oficio.remetente}`, margin, yPosition);
       yPosition += 7;
       doc.text(`Assunto: ${oficio.assunto}`, margin, yPosition);
-      yPosition += 20;
+      yPosition += 12;
 
       // 5. Corpo do Texto
       doc.setFont("helvetica", "normal");
@@ -273,7 +273,7 @@ export default function OficioDetalhe() {
       // Calcular nova posição Y após o texto
       yPosition = yPosition + (textoDividido.length * 5);
 
-      yPosition += 30; // Espaço para assinatura
+      yPosition += 15; // Espaço para assinatura
 
       // 6. Assinatura
       // Verificar se cabe na página, senão adicionar nova página
@@ -292,20 +292,6 @@ export default function OficioDetalhe() {
       doc.text(instituicaoConfig.nome, pageWidth / 2, yPosition, {
         align: "center",
       });
-
-      // 7. Rodapé (Data de Geração)
-      const pageCount = doc.getNumberOfPages();
-      for (let i = 1; i <= pageCount; i++) {
-        doc.setPage(i);
-        doc.setFontSize(8);
-        doc.setTextColor(150);
-        doc.text(
-          `Gerado em ${new Date().toLocaleString("pt-BR")} - Sistema Formal Flow`,
-          pageWidth / 2,
-          doc.internal.pageSize.getHeight() - 10,
-          { align: "center" }
-        );
-      }
 
       doc.save(`Oficio_${oficio.numero}_${oficio.ano}.pdf`);
 
