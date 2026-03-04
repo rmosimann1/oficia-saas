@@ -7,7 +7,7 @@
  }
  
  export function ProtectedRoute({ children }: ProtectedRouteProps) {
-   const { isAuthenticated, loading } = useAuth();
+   const { isAuthenticated, loading, needsPasswordSetup } = useAuth();
  
    if (loading) {
      return (
