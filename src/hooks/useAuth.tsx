@@ -1,41 +1,64 @@
- import { useEffect, useState } from "react";
- import { User, Session } from "@supabase/supabase-js";
- import { supabase } from "@/integrations/supabase/client";
- 
- export function useAuth() {
-   const [user, setUser] = useState<User | null>(null);
-   const [session, setSession] = useState<Session | null>(null);
-   const [loading, setLoading] = useState(true);
- 
-   useEffect(() => {
-     // Set up auth state listener FIRST
-     const {
-       data: { subscription },
-     } = supabase.auth.onAuthStateChange((event, session) => {
-       setSession(session);
-       setUser(session?.user ?? null);
-       setLoading(false);
-     });
- 
-     // THEN check for existing session
-     supabase.auth.getSession().then(({ data: { session } }) => {
-       setSession(session);
-       setUser(session?.user ?? null);
-       setLoading(false);
-     });
- 
-     return () => subscription.unsubscribe();
-   }, []);
- 
-   const signOut = async () => {
-     await supabase.auth.signOut();
-   };
- 
-   return {
-     user,
-     session,
-     loading,
-     signOut,
-     isAuthenticated: !!session,
-   };
- }
+import { useEffect, useState } from "react";
+import { User, Session } from "@supabase/supabase-js";
+import { supabase } from "@/integrations/supabase/client";
+
+type AppRole = "admin" | "user";
+
+export function useAuth() {
+  const [user, setUser] = useState<User | null>(null);
+  const [session, setSession] = useState<Session | null>(null);
+  const [role, setRole] = useState<AppRole | null>(null);
+  const [loading, setLoading] = useState(true);
+
+  const fetchRole = async (userId: string) => {
+    const { data } = await supabase
+      .from("user_roles")
+      .select("role")
+      .eq("user_id", userId)
+      .limit(1)
+      .maybeSingle();
+    setRole((data?.role as AppRole) ?? "user");
+  };
+
+  useEffect(() => {
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSession(session);
+      setUser(session?.user ?? null);
+      if (session?.user) {
+        // Defer to avoid Supabase deadlock
+        setTimeout(() => fetchRole(session.user.id), 0);
+      } else {
+        setRole(null);
+        setLoading(false);
+      }
+    });
+
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSession(session);
+      setUser(session?.user ?? null);
+      if (session?.user) {
+        fetchRole(session.user.id).then(() => setLoading(false));
+      } else {
+        setLoading(false);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const signOut = async () => {
+    await supabase.auth.signOut();
+  };
+
+  return {
+    user,
+    session,
+    role,
+    isAdmin: role === "admin",
+    loading,
+    signOut,
+    isAuthenticated: !!session,
+  };
+}
