@@ -75,10 +75,14 @@ export default function GerenciamentoUsuarios() {
       setDialogOpen(false);
       refetch();
     } catch (error: any) {
+      const msg = error.message || "";
+      const isAlreadyRegistered = msg.toLowerCase().includes("already been registered") || msg.toLowerCase().includes("already registered");
       toast({
         variant: "destructive",
-        title: "Erro ao convidar",
-        description: error.message || "Não foi possível enviar o convite.",
+        title: isAlreadyRegistered ? "Usuário já cadastrado" : "Erro ao convidar",
+        description: isAlreadyRegistered
+          ? "Este e-mail já está registrado no sistema."
+          : msg || "Não foi possível enviar o convite.",
       });
     } finally {
       setInviting(false);
