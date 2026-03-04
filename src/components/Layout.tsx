@@ -1,5 +1,5 @@
 import { useAuth } from "@/hooks/useAuth";
-import { FileText, LogOut, PlusCircle, List, Settings } from "lucide-react";
+import { FileText, LogOut, PlusCircle, List, Settings, Users } from "lucide-react";
 import { Link, useLocation } from "react-router-dom";
 import { Button } from "@/components/ui/button";
  
