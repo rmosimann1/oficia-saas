@@ -8,7 +8,7 @@
  import { FileText, Mail, Lock, ArrowRight, Loader2 } from "lucide-react";
  
  export default function Auth() {
-   const [isLogin, setIsLogin] = useState(true);
+   const isLogin = true;
    const [email, setEmail] = useState("");
    const [password, setPassword] = useState("");
    const [loading, setLoading] = useState(false);
@@ -19,32 +19,17 @@
      e.preventDefault();
      setLoading(true);
  
-     try {
-       if (isLogin) {
-         const { error } = await supabase.auth.signInWithPassword({
-           email,
-           password,
-         });
-         if (error) throw error;
-         toast({
-           title: "Autenticação realizada",
-           description: "Bem-vindo ao sistema.",
-         });
-         navigate("/");
-       } else {
-         const { error } = await supabase.auth.signUp({
-           email,
-           password,
-           options: {
-             emailRedirectTo: `${window.location.origin}/`,
-           },
-         });
-         if (error) throw error;
-         toast({
-           title: "Cadastro realizado",
-           description: "Verifique seu e-mail para confirmar o cadastro.",
-         });
-       }
+      try {
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) throw error;
+        toast({
+          title: "Autenticação realizada",
+          description: "Bem-vindo ao sistema.",
+        });
+        navigate("/");
      } catch (error: any) {
        let message = "Ocorreu um erro. Tente novamente.";
        if (error.message?.includes("Invalid login credentials")) {
@@ -89,16 +74,14 @@
        <main className="flex-1 flex items-center justify-center p-4">
          <div className="w-full max-w-md animate-fade-in">
            <div className="card-formal">
-             <div className="text-center mb-8">
-               <h2 className="text-2xl font-semibold text-foreground mb-2">
-                 {isLogin ? "Acessar Sistema" : "Criar Conta"}
-               </h2>
-               <p className="text-muted-foreground text-sm">
-                 {isLogin
-                   ? "Entre com suas credenciais para continuar"
-                   : "Preencha os dados para criar sua conta"}
-               </p>
-             </div>
+              <div className="text-center mb-8">
+                <h2 className="text-2xl font-semibold text-foreground mb-2">
+                  Acessar Sistema
+                </h2>
+                <p className="text-muted-foreground text-sm">
+                  Entre com suas credenciais para continuar
+                </p>
+              </div>
  
              <form onSubmit={handleSubmit} className="space-y-5">
                <div className="space-y-2">
@@ -138,36 +121,25 @@
                  </div>
                </div>
  
-               <Button
-                 type="submit"
-                 className="w-full btn-institucional"
-                 disabled={loading}
-               >
-                 {loading ? (
-                   <>
-                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                     Aguarde...
-                   </>
-                 ) : (
-                   <>
-                     {isLogin ? "Entrar" : "Criar conta"}
-                     <ArrowRight className="w-4 h-4 ml-2" />
-                   </>
-                 )}
-               </Button>
+                <Button
+                  type="submit"
+                  className="w-full btn-institucional"
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Aguarde...
+                    </>
+                  ) : (
+                    <>
+                      Entrar
+                      <ArrowRight className="w-4 h-4 ml-2" />
+                    </>
+                  )}
+                </Button>
              </form>
  
-             <div className="mt-6 pt-6 border-t border-border text-center">
-               <button
-                 type="button"
-                 onClick={() => setIsLogin(!isLogin)}
-                 className="text-sm text-primary hover:underline"
-               >
-                 {isLogin
-                   ? "Não tem conta? Cadastre-se"
-                   : "Já tem conta? Faça login"}
-               </button>
-             </div>
            </div>
  
            <p className="text-center text-xs text-muted-foreground mt-6">

@@ -10,6 +10,8 @@ import OficioDetalhe from "./pages/OficioDetalhe";
 import ConfiguracoesIA from "./pages/ConfiguracoesIA";
 import NotFound from "./pages/NotFound";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { AdminRoute } from "@/components/AdminRoute";
+import GerenciamentoUsuarios from "./pages/GerenciamentoUsuarios";
 
 const queryClient = new QueryClient();
 
@@ -48,9 +50,17 @@ const App = () => (
           <Route
             path="/configuracoes/ia"
             element={
-              <ProtectedRoute>
+              <AdminRoute>
                 <ConfiguracoesIA />
-              </ProtectedRoute>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/configuracoes/usuarios"
+            element={
+              <AdminRoute>
+                <GerenciamentoUsuarios />
+              </AdminRoute>
             }
           />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
