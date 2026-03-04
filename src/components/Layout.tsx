@@ -54,16 +54,30 @@ import { Button } from "@/components/ui/button";
                   <span className="hidden sm:inline">Novo Ofício</span>
                 </Button>
               </Link>
-              <Link to="/configuracoes/ia">
-                <Button
-                  variant={isActive("/configuracoes/ia") ? "secondary" : "ghost"}
-                  size="sm"
-                  className="gap-2"
-                >
-                  <Settings className="w-4 h-4" />
-                  <span className="hidden sm:inline">Configurações</span>
-                </Button>
-              </Link>
+              {isAdmin && (
+                <>
+                  <Link to="/configuracoes/ia">
+                    <Button
+                      variant={isActive("/configuracoes/ia") ? "secondary" : "ghost"}
+                      size="sm"
+                      className="gap-2"
+                    >
+                      <Settings className="w-4 h-4" />
+                      <span className="hidden sm:inline">Configurações</span>
+                    </Button>
+                  </Link>
+                  <Link to="/configuracoes/usuarios">
+                    <Button
+                      variant={isActive("/configuracoes/usuarios") ? "secondary" : "ghost"}
+                      size="sm"
+                      className="gap-2"
+                    >
+                      <Users className="w-4 h-4" />
+                      <span className="hidden sm:inline">Usuários</span>
+                    </Button>
+                  </Link>
+                </>
+              )}
               <div className="w-px h-6 bg-border mx-1" />
                <div className="flex items-center gap-3">
                  <span className="text-xs text-muted-foreground hidden md:block truncate max-w-[150px]">

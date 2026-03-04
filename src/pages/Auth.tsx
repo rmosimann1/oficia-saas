@@ -140,17 +140,6 @@
                 </Button>
              </form>
  
-             <div className="mt-6 pt-6 border-t border-border text-center">
-               <button
-                 type="button"
-                 onClick={() => setIsLogin(!isLogin)}
-                 className="text-sm text-primary hover:underline"
-               >
-                 {isLogin
-                   ? "Não tem conta? Cadastre-se"
-                   : "Já tem conta? Faça login"}
-               </button>
-             </div>
            </div>
  
            <p className="text-center text-xs text-muted-foreground mt-6">

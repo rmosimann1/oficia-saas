@@ -50,9 +50,17 @@ const App = () => (
           <Route
             path="/configuracoes/ia"
             element={
-              <ProtectedRoute>
+              <AdminRoute>
                 <ConfiguracoesIA />
-              </ProtectedRoute>
+              </AdminRoute>
+            }
+          />
+          <Route
+            path="/configuracoes/usuarios"
+            element={
+              <AdminRoute>
+                <GerenciamentoUsuarios />
+              </AdminRoute>
             }
           />
           {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
