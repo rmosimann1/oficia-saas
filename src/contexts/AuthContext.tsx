@@ -18,6 +18,7 @@ interface AuthContextType {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
+
 // Capture the hash ONCE at module load time, before Supabase replaces it
 const initialHash = window.location.hash;
 
