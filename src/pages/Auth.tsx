@@ -74,16 +74,14 @@
        <main className="flex-1 flex items-center justify-center p-4">
          <div className="w-full max-w-md animate-fade-in">
            <div className="card-formal">
-             <div className="text-center mb-8">
-               <h2 className="text-2xl font-semibold text-foreground mb-2">
-                 {isLogin ? "Acessar Sistema" : "Criar Conta"}
-               </h2>
-               <p className="text-muted-foreground text-sm">
-                 {isLogin
-                   ? "Entre com suas credenciais para continuar"
-                   : "Preencha os dados para criar sua conta"}
-               </p>
-             </div>
+              <div className="text-center mb-8">
+                <h2 className="text-2xl font-semibold text-foreground mb-2">
+                  Acessar Sistema
+                </h2>
+                <p className="text-muted-foreground text-sm">
+                  Entre com suas credenciais para continuar
+                </p>
+              </div>
  
              <form onSubmit={handleSubmit} className="space-y-5">
                <div className="space-y-2">
