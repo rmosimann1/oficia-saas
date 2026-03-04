@@ -7,7 +7,7 @@
  }
  
  export function ProtectedRoute({ children }: ProtectedRouteProps) {
-   const { isAuthenticated, loading } = useAuth();
+   const { isAuthenticated, loading, needsPasswordSetup } = useAuth();
  
    if (loading) {
      return (
@@ -20,9 +20,13 @@
      );
    }
  
-   if (!isAuthenticated) {
-     return <Navigate to="/auth" replace />;
-   }
+  if (!isAuthenticated) {
+    return <Navigate to="/auth" replace />;
+  }
+
+  if (needsPasswordSetup) {
+    return <Navigate to="/update-password" replace />;
+  }
  
    return <>{children}</>;
  }

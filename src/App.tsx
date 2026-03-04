@@ -9,6 +9,7 @@ import NovoOficio from "./pages/NovoOficio";
 import OficioDetalhe from "./pages/OficioDetalhe";
 import ConfiguracoesIA from "./pages/ConfiguracoesIA";
 import NotFound from "./pages/NotFound";
+import UpdatePassword from "./pages/UpdatePassword";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
 import { AdminRoute } from "@/components/AdminRoute";
 import GerenciamentoUsuarios from "./pages/GerenciamentoUsuarios";
@@ -23,6 +24,7 @@ const App = () => (
       <BrowserRouter>
         <Routes>
           <Route path="/auth" element={<Auth />} />
+          <Route path="/update-password" element={<UpdatePassword />} />
           <Route
             path="/"
             element={

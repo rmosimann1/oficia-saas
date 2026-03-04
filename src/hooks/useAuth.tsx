@@ -9,6 +9,7 @@ export function useAuth() {
   const [session, setSession] = useState<Session | null>(null);
   const [role, setRole] = useState<AppRole | null>(null);
   const [loading, setLoading] = useState(true);
+  const [needsPasswordSetup, setNeedsPasswordSetup] = useState(false);
 
   const fetchRole = async (userId: string) => {
     const { data } = await supabase
@@ -23,11 +24,15 @@ export function useAuth() {
   useEffect(() => {
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       setSession(session);
       setUser(session?.user ?? null);
+
+      if (event === "PASSWORD_RECOVERY") {
+        setNeedsPasswordSetup(true);
+      }
+
       if (session?.user) {
-        // Defer to avoid Supabase deadlock
         setTimeout(() => fetchRole(session.user.id), 0);
       } else {
         setRole(null);
@@ -49,6 +54,7 @@ export function useAuth() {
   }, []);
 
   const signOut = async () => {
+    setNeedsPasswordSetup(false);
     await supabase.auth.signOut();
   };
 
@@ -60,5 +66,6 @@ export function useAuth() {
     loading,
     signOut,
     isAuthenticated: !!session,
+    needsPasswordSetup,
   };
 }
