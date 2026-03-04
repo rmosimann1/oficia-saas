@@ -19,32 +19,17 @@
      e.preventDefault();
      setLoading(true);
  
-     try {
-       if (isLogin) {
-         const { error } = await supabase.auth.signInWithPassword({
-           email,
-           password,
-         });
-         if (error) throw error;
-         toast({
-           title: "Autenticação realizada",
-           description: "Bem-vindo ao sistema.",
-         });
-         navigate("/");
-       } else {
-         const { error } = await supabase.auth.signUp({
-           email,
-           password,
-           options: {
-             emailRedirectTo: `${window.location.origin}/`,
-           },
-         });
-         if (error) throw error;
-         toast({
-           title: "Cadastro realizado",
-           description: "Verifique seu e-mail para confirmar o cadastro.",
-         });
-       }
+      try {
+        const { error } = await supabase.auth.signInWithPassword({
+          email,
+          password,
+        });
+        if (error) throw error;
+        toast({
+          title: "Autenticação realizada",
+          description: "Bem-vindo ao sistema.",
+        });
+        navigate("/");
      } catch (error: any) {
        let message = "Ocorreu um erro. Tente novamente.";
        if (error.message?.includes("Invalid login credentials")) {
