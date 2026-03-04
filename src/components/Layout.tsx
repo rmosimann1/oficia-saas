@@ -8,7 +8,7 @@ import { Button } from "@/components/ui/button";
  }
  
  export function Layout({ children }: LayoutProps) {
-   const { user, signOut } = useAuth();
+   const { user, signOut, isAdmin } = useAuth();
    const location = useLocation();
  
    const isActive = (path: string) => location.pathname === path;
