@@ -20,9 +20,13 @@
      );
    }
  
-   if (!isAuthenticated) {
-     return <Navigate to="/auth" replace />;
-   }
+  if (!isAuthenticated) {
+    return <Navigate to="/auth" replace />;
+  }
+
+  if (needsPasswordSetup) {
+    return <Navigate to="/update-password" replace />;
+  }
  
    return <>{children}</>;
  }
