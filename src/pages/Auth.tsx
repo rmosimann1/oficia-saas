@@ -121,23 +121,23 @@
                  </div>
                </div>
  
-               <Button
-                 type="submit"
-                 className="w-full btn-institucional"
-                 disabled={loading}
-               >
-                 {loading ? (
-                   <>
-                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                     Aguarde...
-                   </>
-                 ) : (
-                   <>
-                     {isLogin ? "Entrar" : "Criar conta"}
-                     <ArrowRight className="w-4 h-4 ml-2" />
-                   </>
-                 )}
-               </Button>
+                <Button
+                  type="submit"
+                  className="w-full btn-institucional"
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <>
+                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                      Aguarde...
+                    </>
+                  ) : (
+                    <>
+                      Entrar
+                      <ArrowRight className="w-4 h-4 ml-2" />
+                    </>
+                  )}
+                </Button>
              </form>
  
              <div className="mt-6 pt-6 border-t border-border text-center">
