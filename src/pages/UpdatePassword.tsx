@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -13,6 +14,7 @@ export default function UpdatePassword() {
   const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { clearPasswordSetup } = useAuth();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -44,7 +46,8 @@ export default function UpdatePassword() {
         title: "Senha definida com sucesso",
         description: "Bem-vindo ao sistema!",
       });
-      navigate("/");
+      clearPasswordSetup();
+      navigate("/", { replace: true });
     } catch (error: any) {
       toast({
         variant: "destructive",
