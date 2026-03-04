@@ -10,6 +10,8 @@ import OficioDetalhe from "./pages/OficioDetalhe";
 import ConfiguracoesIA from "./pages/ConfiguracoesIA";
 import NotFound from "./pages/NotFound";
 import { ProtectedRoute } from "@/components/ProtectedRoute";
+import { AdminRoute } from "@/components/AdminRoute";
+import GerenciamentoUsuarios from "./pages/GerenciamentoUsuarios";
 
 const queryClient = new QueryClient();
 
