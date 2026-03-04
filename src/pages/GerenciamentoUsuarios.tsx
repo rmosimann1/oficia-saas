@@ -3,6 +3,7 @@ import { Layout } from "@/components/Layout";
 import { supabase } from "@/integrations/supabase/client";
 import { useQuery } from "@tanstack/react-query";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/hooks/useAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -15,6 +16,17 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogTrigger,
+} from "@/components/ui/alert-dialog";
+import {
   Table,
   TableBody,
   TableCell,
@@ -22,24 +34,24 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { Users, UserPlus, Loader2, Mail, Shield, User } from "lucide-react";
+import { Users, UserPlus, Loader2, Mail, Shield, User, Trash2 } from "lucide-react";
 
 export default function GerenciamentoUsuarios() {
   const { toast } = useToast();
+  const { user } = useAuth();
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviting, setInviting] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const { data: users, isLoading, refetch } = useQuery({
     queryKey: ["admin-users"],
     queryFn: async () => {
-      // Get all profiles
       const { data: profiles, error: profilesError } = await supabase
         .from("profiles")
-        .select("user_id, email, nome, created_at");
+        .select("user_id, email, created_at");
       if (profilesError) throw profilesError;
 
-      // Get all roles
       const { data: roles, error: rolesError } = await supabase
         .from("user_roles")
         .select("user_id, role");
@@ -76,7 +88,9 @@ export default function GerenciamentoUsuarios() {
       refetch();
     } catch (error: any) {
       const msg = error.message || "";
-      const isAlreadyRegistered = msg.toLowerCase().includes("already been registered") || msg.toLowerCase().includes("already registered");
+      const isAlreadyRegistered =
+        msg.toLowerCase().includes("already been registered") ||
+        msg.toLowerCase().includes("already registered");
       toast({
         variant: "destructive",
         title: isAlreadyRegistered ? "Usuário já cadastrado" : "Erro ao convidar",
@@ -86,6 +100,32 @@ export default function GerenciamentoUsuarios() {
       });
     } finally {
       setInviting(false);
+    }
+  };
+
+  const handleDelete = async (targetUserId: string) => {
+    setDeletingId(targetUserId);
+    try {
+      const { data, error } = await supabase.functions.invoke("delete-user", {
+        body: { targetUserId },
+      });
+
+      if (error) throw error;
+      if (data?.error) throw new Error(data.error);
+
+      toast({
+        title: "Usuário excluído",
+        description: "O usuário foi removido do sistema com sucesso.",
+      });
+      refetch();
+    } catch (error: any) {
+      toast({
+        variant: "destructive",
+        title: "Erro ao excluir",
+        description: error.message || "Não foi possível excluir o usuário.",
+      });
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -166,34 +206,78 @@ export default function GerenciamentoUsuarios() {
               <TableHeader>
                 <TableRow>
                   <TableHead>E-mail</TableHead>
-                  <TableHead>Nome</TableHead>
                   <TableHead>Papel</TableHead>
                   <TableHead>Cadastro</TableHead>
+                  <TableHead className="w-[80px]">Ações</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {users?.map((u) => (
-                  <TableRow key={u.user_id}>
-                    <TableCell className="font-medium">{u.email}</TableCell>
-                    <TableCell>{u.nome || "—"}</TableCell>
-                    <TableCell>
-                      <Badge
-                        variant={u.role === "admin" ? "default" : "secondary"}
-                        className="gap-1"
-                      >
-                        {u.role === "admin" ? (
-                          <Shield className="w-3 h-3" />
-                        ) : (
-                          <User className="w-3 h-3" />
+                {users?.map((u) => {
+                  const isSelf = u.user_id === user?.id;
+                  return (
+                    <TableRow key={u.user_id}>
+                      <TableCell className="font-medium">{u.email}</TableCell>
+                      <TableCell>
+                        <Badge
+                          variant={u.role === "admin" ? "default" : "secondary"}
+                          className="gap-1"
+                        >
+                          {u.role === "admin" ? (
+                            <Shield className="w-3 h-3" />
+                          ) : (
+                            <User className="w-3 h-3" />
+                          )}
+                          {u.role === "admin" ? "Admin" : "Usuário"}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {new Date(u.created_at).toLocaleDateString("pt-BR")}
+                      </TableCell>
+                      <TableCell>
+                        {!isSelf && (
+                          <AlertDialog>
+                            <AlertDialogTrigger asChild>
+                              <Button
+                                variant="ghost"
+                                size="icon"
+                                className="text-destructive hover:text-destructive hover:bg-destructive/10"
+                                disabled={deletingId === u.user_id}
+                              >
+                                {deletingId === u.user_id ? (
+                                  <Loader2 className="w-4 h-4 animate-spin" />
+                                ) : (
+                                  <Trash2 className="w-4 h-4" />
+                                )}
+                              </Button>
+                            </AlertDialogTrigger>
+                            <AlertDialogContent>
+                              <AlertDialogHeader>
+                                <AlertDialogTitle>
+                                  Excluir usuário
+                                </AlertDialogTitle>
+                                <AlertDialogDescription>
+                                  Tem certeza que deseja excluir o usuário{" "}
+                                  <strong>{u.email}</strong>? Esta ação não pode
+                                  ser desfeita. Os ofícios criados por este
+                                  usuário serão preservados.
+                                </AlertDialogDescription>
+                              </AlertDialogHeader>
+                              <AlertDialogFooter>
+                                <AlertDialogCancel>Cancelar</AlertDialogCancel>
+                                <AlertDialogAction
+                                  onClick={() => handleDelete(u.user_id)}
+                                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                                >
+                                  Excluir permanentemente
+                                </AlertDialogAction>
+                              </AlertDialogFooter>
+                            </AlertDialogContent>
+                          </AlertDialog>
                         )}
-                        {u.role === "admin" ? "Admin" : "Usuário"}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-muted-foreground">
-                      {new Date(u.created_at).toLocaleDateString("pt-BR")}
-                    </TableCell>
-                  </TableRow>
-                ))}
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
                 {(!users || users.length === 0) && (
                   <TableRow>
                     <TableCell
