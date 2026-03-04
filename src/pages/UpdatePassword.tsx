@@ -46,7 +46,8 @@ export default function UpdatePassword() {
         title: "Senha definida com sucesso",
         description: "Bem-vindo ao sistema!",
       });
-      navigate("/");
+      clearPasswordSetup();
+      navigate("/", { replace: true });
     } catch (error: any) {
       toast({
         variant: "destructive",
