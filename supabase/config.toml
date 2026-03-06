@@ -1,10 +1,10 @@
 project_id = "hwlybjlsgaycsdjevlcu"
 
 [functions.gerar-sugestao]
-verify_jwt = false
+verify_jwt = true
 
 [functions.invite-user]
-verify_jwt = false
+verify_jwt = true
 
 [functions.delete-user]
-verify_jwt = false
+verify_jwt = true
