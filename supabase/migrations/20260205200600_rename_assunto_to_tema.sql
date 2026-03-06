@@ -7,6 +7,8 @@ BEGIN;
 ALTER TABLE public.oficios RENAME COLUMN assunto TO tema;
 
 -- 2. Update criar_oficio function to use p_tema instead of p_assunto
+DROP FUNCTION IF EXISTS public.criar_oficio(TEXT, TEXT, TEXT, meio_envio, TEXT, TEXT);
+
 CREATE OR REPLACE FUNCTION public.criar_oficio(
     p_tema TEXT,
     p_destinatario TEXT,
