@@ -63,9 +63,34 @@ Deno.serve(async (req) => {
       Deno.env.get("FRONTEND_URL") ||
       undefined;
 
-    const { data, error } = await adminClient.auth.admin.inviteUserByEmail(email, {
-      redirectTo: inviteRedirectUrl,
-    });
+    let data: any = null;
+    let error: any = null;
+    let usedFallback = false;
+
+    if (inviteRedirectUrl) {
+      const firstAttempt = await adminClient.auth.admin.inviteUserByEmail(email, {
+        redirectTo: inviteRedirectUrl,
+      });
+      data = firstAttempt.data;
+      error = firstAttempt.error;
+
+      const shouldFallback =
+        !!error &&
+        typeof error.message === "string" &&
+        /redirect|url|uri|allow/i.test(error.message);
+
+      if (shouldFallback) {
+        console.warn("Invite with redirect failed, retrying without redirectTo:", error.message);
+        const secondAttempt = await adminClient.auth.admin.inviteUserByEmail(email);
+        data = secondAttempt.data;
+        error = secondAttempt.error;
+        usedFallback = !secondAttempt.error;
+      }
+    } else {
+      const directAttempt = await adminClient.auth.admin.inviteUserByEmail(email);
+      data = directAttempt.data;
+      error = directAttempt.error;
+    }
 
     if (error) {
       return new Response(
@@ -75,7 +100,12 @@ Deno.serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({ success: true, user: data.user, redirectTo: inviteRedirectUrl ?? null }),
+      JSON.stringify({
+        success: true,
+        user: data.user,
+        redirectTo: inviteRedirectUrl ?? null,
+        usedFallback,
+      }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
   } catch (error: any) {
