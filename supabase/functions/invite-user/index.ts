@@ -16,7 +16,6 @@ Deno.serve(async (req) => {
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY")!;
 
-    // Verify caller is admin
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
       return new Response(
@@ -37,7 +36,6 @@ Deno.serve(async (req) => {
       );
     }
 
-    // Check admin role using has_role function
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
     const { data: isAdmin } = await adminClient.rpc("has_role", {
       _user_id: user.id,
@@ -59,7 +57,15 @@ Deno.serve(async (req) => {
       );
     }
 
-    const { data, error } = await adminClient.auth.admin.inviteUserByEmail(email);
+    const inviteRedirectUrl =
+      Deno.env.get("INVITE_REDIRECT_URL") ||
+      Deno.env.get("SITE_URL") ||
+      Deno.env.get("FRONTEND_URL") ||
+      undefined;
+
+    const { data, error } = await adminClient.auth.admin.inviteUserByEmail(email, {
+      redirectTo: inviteRedirectUrl,
+    });
 
     if (error) {
       return new Response(
@@ -69,10 +75,10 @@ Deno.serve(async (req) => {
     }
 
     return new Response(
-      JSON.stringify({ success: true, user: data.user }),
+      JSON.stringify({ success: true, user: data.user, redirectTo: inviteRedirectUrl ?? null }),
       { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
     );
-  } catch (error) {
+  } catch (error: any) {
     return new Response(
       JSON.stringify({ error: error.message }),
       { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
