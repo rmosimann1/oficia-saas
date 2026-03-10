@@ -29,7 +29,7 @@
     --popover-foreground: 216 10% 20%;
 
     /* Azul Institucional */
-    --primary: 207 72% 42%;
+    --primary: 212 78% 31%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 220 14% 96%;
@@ -51,30 +51,30 @@
 
     --border: 220 13% 91%;
     --input: 220 13% 91%;
-    --ring: 207 72% 42%;
+    --ring: 212 78% 31%;
 
     --radius: 0.5rem;
 
     /* Sidebar */
-    --sidebar-background: 207 72% 42%;
+    --sidebar-background: 212 78% 31%;
     --sidebar-foreground: 0 0% 100%;
     --sidebar-primary: 0 0% 100%;
-    --sidebar-primary-foreground: 207 72% 42%;
-    --sidebar-accent: 207 72% 36%;
+    --sidebar-primary-foreground: 212 78% 31%;
+    --sidebar-accent: 212 78% 25%;
     --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 207 72% 36%;
+    --sidebar-border: 212 78% 25%;
     --sidebar-ring: 0 0% 100%;
 
     /* Custom tokens */
-    --institucional: 207 72% 42%;
+    --institucional: 212 78% 31%;
     --institucional-foreground: 0 0% 100%;
-    --institucional-dark: 207 72% 32%;
+    --institucional-dark: 212 78% 24%;
     --institucional-light: 207 72% 95%;
     
     /* Number badge */
     --numero-bg: 207 72% 95%;
     --numero-text: 207 72% 32%;
-    --numero-border: 207 72% 42%;
+    --numero-border: 212 78% 31%;
   }
 
   .dark {
@@ -87,7 +87,7 @@
     --popover: 216 20% 13%;
     --popover-foreground: 220 14% 96%;
 
-    --primary: 207 72% 50%;
+    --primary: 212 78% 41%;
     --primary-foreground: 0 0% 100%;
 
     --secondary: 216 20% 17%;
@@ -107,25 +107,25 @@
 
     --border: 216 20% 20%;
     --input: 216 20% 20%;
-    --ring: 207 72% 50%;
+    --ring: 212 78% 41%;
 
     --sidebar-background: 216 20% 8%;
     --sidebar-foreground: 220 14% 96%;
-    --sidebar-primary: 207 72% 50%;
+    --sidebar-primary: 212 78% 41%;
     --sidebar-primary-foreground: 0 0% 100%;
     --sidebar-accent: 216 20% 15%;
     --sidebar-accent-foreground: 220 14% 96%;
     --sidebar-border: 216 20% 20%;
-    --sidebar-ring: 207 72% 50%;
+    --sidebar-ring: 212 78% 41%;
 
-    --institucional: 207 72% 50%;
+    --institucional: 212 78% 41%;
     --institucional-foreground: 0 0% 100%;
-    --institucional-dark: 207 72% 40%;
+    --institucional-dark: 212 78% 34%;
     --institucional-light: 207 72% 20%;
     
     --numero-bg: 207 72% 20%;
     --numero-text: 207 72% 80%;
-    --numero-border: 207 72% 50%;
+    --numero-border: 212 78% 41%;
   }
 }
 
@@ -228,3 +228,4 @@
     @apply w-5 h-5 border-2 border-current border-t-transparent rounded-full animate-spin;
   }
 }
+
