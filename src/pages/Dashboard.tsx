@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
 
 import { Link } from "react-router-dom";
-import { PlusCircle, FileText, Loader2, Inbox, Search, X, Filter } from "lucide-react"; // Adicionando ícones Search, X e Filter
+import { PlusCircle, Loader2, Inbox, Search, X, Filter } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -16,12 +16,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"; // Assumindo que existe, ou usar div com classes se não. 
-// Para garantir, vou usar div com classes do card-formal se Card não existir, mas OficioForm usa Input/Select, então vou usar primitives.
-// Melhor não arriscar imports que não vi (Card). Vou usar div className="card-formal".
 
 interface Oficio {
   id: string;
+  numero: number;
   numero_formatado: string;
   tema: string;
   assunto: string;
@@ -33,13 +31,33 @@ interface Oficio {
   status: "ativo" | "cancelado";
 }
 
+interface FiltersState {
+  assunto: string;
+  tema: string;
+  destinatario: string;
+  remetente: string;
+  numero: string;
+  meioEnvio: string;
+  dataInicio: string;
+  dataFim: string;
+}
+
+type NumeroFilterParseResult =
+  | { type: "lista"; values: number[] }
+  | { type: "intervalo"; start: number; end: number }
+  | { type: "error" };
+
+const ITEMS_PER_PAGE = 10;
+const MAX_VISIBLE_PAGES = 10;
+
 export default function Dashboard() {
   const [oficios, setOficios] = useState<Oficio[]>([]);
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const { toast } = useToast();
 
-  // Estado dos filtros
-  const [filters, setFilters] = useState({
+  const [filters, setFilters] = useState<FiltersState>({
     assunto: "",
     tema: "",
     destinatario: "",
@@ -50,63 +68,93 @@ export default function Dashboard() {
     dataFim: "",
   });
 
-  // Função para atualizar filtros
+  useEffect(() => {
+    fetchOficios(filters, 1);
+  }, []);
+
   const handleFilterChange = (field: string, value: string) => {
     setFilters((prev) => ({ ...prev, [field]: value }));
   };
 
-  const clearFilters = () => {
-    setFilters({
-      assunto: "",
-      tema: "",
-      destinatario: "",
-      remetente: "",
-      numero: "",
-      meioEnvio: "todos",
-      dataInicio: "",
-      dataFim: "",
-    });
-    // Disparar busca limpa imediatamente
-    fetchOficios({
-      assunto: "",
-      tema: "",
-      destinatario: "",
-      remetente: "",
-      numero: "",
-      meioEnvio: "todos",
-      dataInicio: "",
-      dataFim: "",
-    });
+  const parseNumeroFiltro = (input: string): NumeroFilterParseResult => {
+    const cleanInput = input.replace(/\s/g, "");
+
+    if (cleanInput.includes(",")) {
+      const parts = cleanInput.split(",");
+      const numbers = parts.map((p) => parseInt(p, 10));
+      if (numbers.some(isNaN)) return { type: "error" };
+      return { type: "lista", values: numbers };
+    }
+
+    if (cleanInput.includes("-")) {
+      const parts = cleanInput.split("-");
+      if (parts.length !== 2) return { type: "error" };
+
+      const start = parseInt(parts[0], 10);
+      const end = parseInt(parts[1], 10);
+      if (isNaN(start) || isNaN(end) || start > end) return { type: "error" };
+
+      return { type: "intervalo", start, end };
+    }
+
+    const num = parseInt(cleanInput, 10);
+    if (isNaN(num)) return { type: "error" };
+
+    return { type: "lista", values: [num] };
   };
 
-  useEffect(() => {
-    fetchOficios();
-  }, []);
+  const applyFilters = (query: any, customFilters: FiltersState, numeroResult: NumeroFilterParseResult | null) => {
+    let nextQuery = query;
 
-  const fetchOficios = async (customFilters = filters) => {
+    if (customFilters.assunto) {
+      nextQuery = nextQuery.ilike("assunto", `%${customFilters.assunto}%`);
+    }
+
+    if (customFilters.tema) {
+      nextQuery = nextQuery.ilike("tema", `%${customFilters.tema}%`);
+    }
+
+    if (customFilters.destinatario) {
+      nextQuery = nextQuery.ilike("destinatario", `%${customFilters.destinatario}%`);
+    }
+
+    if (customFilters.remetente) {
+      nextQuery = nextQuery.ilike("remetente", `%${customFilters.remetente}%`);
+    }
+
+    if (numeroResult?.type === "lista") {
+      nextQuery = nextQuery.in("numero", numeroResult.values);
+    }
+
+    if (numeroResult?.type === "intervalo") {
+      nextQuery = nextQuery.gte("numero", numeroResult.start).lte("numero", numeroResult.end);
+    }
+
+    if (customFilters.meioEnvio && customFilters.meioEnvio !== "todos") {
+      nextQuery = nextQuery.eq("meio_envio", customFilters.meioEnvio as "manual" | "email" | "correios" | "protocolo");
+    }
+
+    if (customFilters.dataInicio) {
+      nextQuery = nextQuery.gte("data_criacao", `${customFilters.dataInicio}T00:00:00`);
+    }
+
+    if (customFilters.dataFim) {
+      nextQuery = nextQuery.lte("data_criacao", `${customFilters.dataFim}T23:59:59`);
+    }
+
+    return nextQuery;
+  };
+
+  const fetchOficios = async (customFilters: FiltersState = filters, requestedPage = 1) => {
     setLoading(true);
-    try {
-      let query = supabase
-        .from("oficios")
-        .select("*")
-        .order("data_criacao", { ascending: false });
 
-      // Aplicação dos filtros
-      if (customFilters.assunto) {
-        query = query.ilike("assunto", `%${customFilters.assunto}%`);
-      }
-      if (customFilters.tema) {
-        query = query.ilike("tema", `%${customFilters.tema}%`);
-      }
-      if (customFilters.destinatario) {
-        query = query.ilike("destinatario", `%${customFilters.destinatario}%`);
-      }
-      if (customFilters.remetente) {
-        query = query.ilike("remetente", `%${customFilters.remetente}%`);
-      }
+    try {
+      let numeroResult: NumeroFilterParseResult | null = null;
+
       if (customFilters.numero) {
-        const result = parseNumeroFiltro(customFilters.numero);
-        if (result.type === "error") {
+        numeroResult = parseNumeroFiltro(customFilters.numero);
+
+        if (numeroResult.type === "error") {
           toast({
             variant: "destructive",
             title: "Filtro de número inválido",
@@ -115,75 +163,98 @@ export default function Dashboard() {
           setLoading(false);
           return;
         }
-
-        if (result.type === "lista" && result.values) {
-          query = query.in("numero", result.values);
-        } else if (result.type === "intervalo" && result.start !== undefined && result.end !== undefined) {
-          query = query.gte("numero", result.start).lte("numero", result.end);
-        }
-      }
-      if (customFilters.meioEnvio && customFilters.meioEnvio !== "todos") {
-        query = query.eq("meio_envio", customFilters.meioEnvio as "manual" | "email" | "correios" | "protocolo");
-      }
-      if (customFilters.dataInicio) {
-        query = query.gte("data_criacao", `${customFilters.dataInicio}T00:00:00`);
-      }
-      if (customFilters.dataFim) {
-        query = query.lte("data_criacao", `${customFilters.dataFim}T23:59:59`);
       }
 
-      const { data, error } = await query;
+      let countQuery = supabase
+        .from("oficios")
+        .select("*", { count: "exact", head: true });
 
+      countQuery = applyFilters(countQuery, customFilters, numeroResult);
+
+      const { count, error: countError } = await countQuery;
+      if (countError) throw countError;
+
+      const safeTotalCount = count ?? 0;
+      const totalPages = Math.max(1, Math.ceil(safeTotalCount / ITEMS_PER_PAGE));
+      const safePage = Math.min(Math.max(1, requestedPage), totalPages);
+      const from = (safePage - 1) * ITEMS_PER_PAGE;
+      const to = from + ITEMS_PER_PAGE - 1;
+
+      let dataQuery = supabase
+        .from("oficios")
+        .select("*")
+        .order("data_criacao", { ascending: false })
+        .range(from, to);
+
+      dataQuery = applyFilters(dataQuery, customFilters, numeroResult);
+
+      const { data, error } = await dataQuery;
       if (error) throw error;
+
       setOficios((data || []) as Oficio[]);
+      setTotalCount(safeTotalCount);
+      setCurrentPage(safePage);
     } catch (error) {
       console.error("Erro ao carregar ofícios:", error);
+      toast({
+        variant: "destructive",
+        title: "Erro ao carregar",
+        description: "Não foi possível carregar a listagem de ofícios.",
+      });
     } finally {
       setLoading(false);
     }
   };
 
-  // Buscar ao clicar no botão de busca ou limpar
+  const clearFilters = () => {
+    const cleanFilters: FiltersState = {
+      assunto: "",
+      tema: "",
+      destinatario: "",
+      remetente: "",
+      numero: "",
+      meioEnvio: "todos",
+      dataInicio: "",
+      dataFim: "",
+    };
+
+    setFilters(cleanFilters);
+    fetchOficios(cleanFilters, 1);
+  };
+
   const handleSearch = () => {
-    fetchOficios();
+    fetchOficios(filters, 1);
   };
 
-  const parseNumeroFiltro = (input: string): { type: "lista" | "intervalo" | "error"; values?: number[]; start?: number; end?: number } => {
-    const cleanInput = input.replace(/\s/g, "");
-
-    // Lista separada por vírgula
-    if (cleanInput.includes(",")) {
-      const parts = cleanInput.split(",");
-      const numbers = parts.map((p) => parseInt(p, 10));
-      if (numbers.some(isNaN)) return { type: "error" };
-      return { type: "lista", values: numbers };
-    }
-
-    // Intervalo com traço
-    if (cleanInput.includes("-")) {
-      const parts = cleanInput.split("-");
-      if (parts.length !== 2) return { type: "error" };
-      const start = parseInt(parts[0], 10);
-      const end = parseInt(parts[1], 10);
-      if (isNaN(start) || isNaN(end) || start > end) return { type: "error" };
-      return { type: "intervalo", start, end };
-    }
-
-    // Número único
-    const num = parseInt(cleanInput, 10);
-    if (isNaN(num)) return { type: "error" };
-    return { type: "lista", values: [num] };
+  const handlePageChange = (page: number) => {
+    if (loading || page === currentPage) return;
+    fetchOficios(filters, page);
   };
+
+  const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
+  const startIndex = totalCount === 0 ? 0 : (currentPage - 1) * ITEMS_PER_PAGE + 1;
+  const endIndex = Math.min(currentPage * ITEMS_PER_PAGE, totalCount);
+
+  const currentBlockStart = Math.floor((currentPage - 1) / MAX_VISIBLE_PAGES) * MAX_VISIBLE_PAGES + 1;
+  const currentBlockEnd = Math.min(currentBlockStart + MAX_VISIBLE_PAGES - 1, totalPages);
+  const visiblePages: number[] = [];
+
+  for (let p = currentBlockStart; p <= currentBlockEnd; p += 1) {
+    visiblePages.push(p);
+  }
 
   return (
     <Layout>
       <div className="animate-fade-in">
-        {/* Header da página */}
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
           <div>
             <h2 className="text-xl font-semibold text-foreground">Ofícios Registrados</h2>
             <p className="text-muted-foreground text-sm mt-1">
-              {oficios.length} registro{oficios.length !== 1 ? "s" : ""} encontrado{oficios.length !== 1 ? "s" : ""}
+              {loading
+                ? "Carregando registros..."
+                : totalCount === 0
+                  ? "Nenhum registro encontrado"
+                  : `${startIndex}-${endIndex} de ${totalCount} ofício${totalCount > 1 ? "s" : ""} registrado${totalCount > 1 ? "s" : ""}`}
             </p>
           </div>
           <Link to="/novo">
@@ -194,7 +265,6 @@ export default function Dashboard() {
           </Link>
         </div>
 
-        {/* Área de Filtros */}
         <div className="card-formal mb-6 p-4">
           <div className="flex items-center gap-2 mb-4 text-primary">
             <Filter className="w-5 h-5" />
@@ -202,7 +272,6 @@ export default function Dashboard() {
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-            {/* Assunto */}
             <div className="space-y-2">
               <Label htmlFor="assunto-filter">Assunto</Label>
               <Input
@@ -213,7 +282,6 @@ export default function Dashboard() {
               />
             </div>
 
-            {/* Tema */}
             <div className="space-y-2">
               <Label htmlFor="tema-filter">Tema</Label>
               <Input
@@ -224,7 +292,6 @@ export default function Dashboard() {
               />
             </div>
 
-            {/* Número */}
             <div className="space-y-2">
               <Label htmlFor="numero-filter">Número</Label>
               <Input
@@ -236,7 +303,6 @@ export default function Dashboard() {
               />
             </div>
 
-            {/* Meio de Envio */}
             <div className="space-y-2">
               <Label htmlFor="meio-filter">Meio de Envio</Label>
               <Select
@@ -256,7 +322,6 @@ export default function Dashboard() {
               </Select>
             </div>
 
-            {/* Destinatário */}
             <div className="space-y-2">
               <Label htmlFor="destinatario-filter">Destinatário</Label>
               <Input
@@ -267,7 +332,6 @@ export default function Dashboard() {
               />
             </div>
 
-            {/* Remetente */}
             <div className="space-y-2">
               <Label htmlFor="remetente-filter">Remetente</Label>
               <Input
@@ -278,7 +342,6 @@ export default function Dashboard() {
               />
             </div>
 
-            {/* Período (Data Início e Fim agrupadas visualmente) */}
             <div className="space-y-2 lg:col-span-1">
               <Label>Data de Criação</Label>
               <div className="flex items-center gap-2">
@@ -311,13 +374,12 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Lista de ofícios */}
         {loading ? (
           <div className="loading-institucional">
             <Loader2 className="w-8 h-8 animate-spin text-primary" />
             <p className="text-sm">Carregando ofícios...</p>
           </div>
-        ) : oficios.length === 0 ? (
+        ) : totalCount === 0 ? (
           <div className="card-formal text-center py-12">
             <div className="w-16 h-16 rounded-full bg-muted flex items-center justify-center mx-auto mb-4">
               <Inbox className="w-8 h-8 text-muted-foreground" />
@@ -341,22 +403,51 @@ export default function Dashboard() {
             </div>
           </div>
         ) : (
-          <div className="grid gap-4 md:grid-cols-2">
-            {oficios.map((oficio) => (
-              <OficioCard
-                key={oficio.id}
-                id={oficio.id}
-                numeroFormatado={oficio.numero_formatado}
-                assunto={oficio.assunto}
-                destinatario={oficio.destinatario}
-                remetente={oficio.remetente}
-                meioEnvio={oficio.meio_envio}
-                dataCriacao={oficio.data_criacao}
-                documentoUrl={oficio.documento_url}
-                status={oficio.status}
-              />
-            ))}
-          </div>
+          <>
+            <div className="grid gap-4 md:grid-cols-2">
+              {oficios.map((oficio) => (
+                <OficioCard
+                  key={oficio.id}
+                  id={oficio.id}
+                  numeroFormatado={oficio.numero_formatado}
+                  assunto={oficio.assunto}
+                  destinatario={oficio.destinatario}
+                  remetente={oficio.remetente}
+                  meioEnvio={oficio.meio_envio}
+                  dataCriacao={oficio.data_criacao}
+                  documentoUrl={oficio.documento_url}
+                  status={oficio.status}
+                />
+              ))}
+            </div>
+
+            {totalPages > 1 && (
+              <div className="flex items-center justify-center gap-2 mt-8 flex-wrap">
+                {visiblePages.map((page) => (
+                  <Button
+                    key={page}
+                    variant={page === currentPage ? "default" : "ghost"}
+                    size="sm"
+                    onClick={() => handlePageChange(page)}
+                    className="h-8 min-w-8 px-2"
+                  >
+                    {page}
+                  </Button>
+                ))}
+
+                {currentBlockEnd < totalPages && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => handlePageChange(currentBlockEnd + 1)}
+                    className="h-8 px-3"
+                  >
+                    Mais
+                  </Button>
+                )}
+              </div>
+            )}
+          </>
         )}
       </div>
     </Layout>
