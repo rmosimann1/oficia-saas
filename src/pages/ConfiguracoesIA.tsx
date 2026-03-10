@@ -143,7 +143,7 @@ export default function ConfiguracoesIA() {
             </h2>
           </div>
           <p className="text-muted-foreground text-sm">
-            Configure as instruções institucionais que a IA utilizará para gerar sugestões de texto.
+            Configure as instruções que a IA utilizará para gerar sugestões de texto.
           </p>
         </div>
 
@@ -152,9 +152,9 @@ export default function ConfiguracoesIA() {
             <Alert>
               <Info className="w-4 h-4" />
               <AlertDescription>
-                O prompt institucional define o tom, estilo e padrões formais que a IA seguirá
-                ao gerar sugestões de texto para ofícios. Ele será combinado com o tema informado
-                pelo usuário no momento da geração.
+                O prompt institucional define estilo e padrões formais que a IA seguirá
+                ao gerar sugestões de texto para os seus ofícios. Ele será combinado com o tema e o destinatário
+                informados pelo usuário no momento da geração.
               </AlertDescription>
             </Alert>
 
