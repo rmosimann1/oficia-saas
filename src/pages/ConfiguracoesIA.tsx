@@ -152,8 +152,8 @@ export default function ConfiguracoesIA() {
             <Alert>
               <Info className="w-4 h-4" />
               <AlertDescription>
-                O prompt institucional define estilo e padrões formais que a IA seguirá
-                ao gerar sugestões de texto para os seus ofícios. Ele será combinado com o tema e o destinatário
+                O prompt institucional define os padrões que a IA seguirá
+                ao gerar sugestões de texto para os ofícios. Ele será combinado com o tema e o destinatário
                 informados pelo usuário no momento da geração.
               </AlertDescription>
             </Alert>
@@ -169,7 +169,7 @@ export default function ConfiguracoesIA() {
                 className="font-mono text-sm resize-none"
               />
               <p className="text-xs text-muted-foreground">
-                Este texto será enviado à IA junto com o tema do ofício para gerar sugestões contextualizadas.
+                Este texto será enviado à IA junto com o tema do ofício e o destinatário para gerar sugestões contextualizadas.
               </p>
             </div>
 
