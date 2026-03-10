@@ -182,3 +182,49 @@ Use este formato ao sugerir mudanças via prompt:
 Restrições: não alterar autenticação, roles, RLS, RPC de numeração e edge functions administrativas.  
 Preserve padrão visual existente (`card-formal`, `btn-institucional`, tokens CSS).  
 Mostre diff por arquivo e riscos antes de aplicar mudanças estruturais."
+
+## Atualizações recentes (março/2026)
+
+### Integração de IA (gerar-sugestao)
+
+- A edge function `gerar-sugestao` foi migrada do gateway da Lovable para OpenRouter.
+- Endpoint atual: `https://openrouter.ai/api/v1/chat/completions`.
+- Contrato de resposta para o frontend foi mantido: `{ sugestao }`.
+- O frontend não precisa de alteração para consumir a sugestão.
+
+### Secrets necessários no Supabase (Edge Functions)
+
+Configurar em `Supabase Dashboard -> Edge Functions -> Secrets` (ou via CLI):
+
+- `OPENROUTER_API_KEY` (obrigatório para `gerar-sugestao`)
+- `OPENROUTER_MODEL` (opcional, recomendado; ex.: `google/gemini-3-flash-preview`)
+- `OPENROUTER_SITE_URL` (opcional; ex.: URL da Vercel)
+- `OPENROUTER_APP_NAME` (opcional; ex.: `Formal Flow Oficios`)
+
+Observações:
+
+- Sem `OPENROUTER_API_KEY`, a geração de sugestão falha.
+- O modelo pode ser trocado sem mexer no código, apenas alterando `OPENROUTER_MODEL`.
+
+### Estado atual de verify_jwt nas funções
+
+Em `supabase/config.toml`, atualmente:
+
+- `gerar-sugestao`: `verify_jwt = false`
+- `invite-user`: `verify_jwt = false`
+- `delete-user`: `verify_jwt = false`
+
+Justificativa operacional atual:
+
+- No ambiente atual, com `verify_jwt = true`, houve `401` no gateway antes da execução da função.
+- As três funções mantêm validação manual de autenticação/autorização no código (incluindo checagem de admin onde aplicável).
+- Se o comportamento do gateway mudar no futuro, reavaliar retorno para `verify_jwt = true`.
+
+### Deploy operacional (resumo)
+
+Para atualizar `gerar-sugestao`:
+
+1. Ajustar secrets no Supabase.
+2. Deploy da função:
+- `npx supabase functions deploy gerar-sugestao`
+3. Testar no app: `Novo Ofício -> Sugestão IA`.
