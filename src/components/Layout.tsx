@@ -25,10 +25,10 @@ import { Button } from "@/components/ui/button";
                </div>
                <div>
                  <h1 className="text-base font-semibold text-foreground leading-tight">
-                   Controle Formal de Ofícios
+                   OficIA
                  </h1>
                  <p className="text-xs text-muted-foreground">
-                   Numeração Sequencial Imutável
+                   Gestão e criação de ofícios com IA
                  </p>
                </div>
              </Link>
@@ -107,7 +107,7 @@ import { Button } from "@/components/ui/button";
        <footer className="border-t border-border py-4 mt-auto">
          <div className="container max-w-6xl mx-auto px-4">
            <p className="text-xs text-muted-foreground text-center">
-             Sistema institucional de controle de ofícios • Numeração automática e imutável
+             OficIA - Sistema para controle de ofícios com numeração automática e criação de textos com IA
            </p>
          </div>
        </footer>
