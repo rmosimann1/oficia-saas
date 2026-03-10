@@ -1,4 +1,4 @@
--- Restrict cancelar_oficio permissions:
+ï»¿-- Restrict cancelar_oficio permissions:
 -- - admin can cancel any oficio
 -- - regular user can cancel only oficio created by themselves
 
@@ -20,7 +20,7 @@ BEGIN
     v_uid := auth.uid();
 
     IF v_uid IS NULL THEN
-        RAISE EXCEPTION 'Não autorizado';
+        RAISE EXCEPTION 'Nao autorizado';
     END IF;
 
     -- Lock row for update and load ownership/status
@@ -31,22 +31,22 @@ BEGIN
     FOR UPDATE;
 
     IF NOT FOUND THEN
-        RAISE EXCEPTION 'Ofício não encontrado';
+        RAISE EXCEPTION 'Oficio nao encontrado';
     END IF;
 
     IF v_current_status = 'cancelado' THEN
-        RAISE EXCEPTION 'Ofício já foi cancelado anteriormente';
+        RAISE EXCEPTION 'Oficio ja foi cancelado anteriormente';
     END IF;
 
     IF v_current_status <> 'ativo' THEN
-        RAISE EXCEPTION 'Apenas ofícios com status ativo podem ser cancelados';
+        RAISE EXCEPTION 'Apenas oficios com status ativo podem ser cancelados';
     END IF;
 
     SELECT public.has_role(v_uid, 'admin') INTO v_is_admin;
 
     IF NOT COALESCE(v_is_admin, false) THEN
         IF v_created_by IS NULL OR v_created_by <> v_uid THEN
-            RAISE EXCEPTION 'Sem permissão para cancelar este ofício';
+            RAISE EXCEPTION 'Sem permissao para cancelar este oficio';
         END IF;
     END IF;
 
