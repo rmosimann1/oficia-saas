@@ -1,4 +1,4 @@
-﻿-- Restrict cancelar_oficio permissions:
+-- Restrict cancelar_oficio permissions:
 -- - admin can cancel any oficio
 -- - regular user can cancel only oficio created by themselves
 
