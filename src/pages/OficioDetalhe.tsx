@@ -113,10 +113,20 @@ export default function OficioDetalhe() {
       });
     } catch (error) {
       console.error("Erro ao cancelar ofício:", error);
+
+      const message = String(error?.message || "").toLowerCase();
+      let description = "Não foi possível cancelar o ofício. Tente novamente.";
+
+      if (message.includes("sem permissao") || message.includes("sem permiss�o")) {
+        description = "Você não tem permissão para cancelar ofício criado por outro usuário.";
+      } else if (message.includes("nao autorizado") || message.includes("não autorizado")) {
+        description = "Você precisa estar autenticado para cancelar um ofício.";
+      }
+
       toast({
         variant: "destructive",
         title: "Erro ao cancelar",
-        description: "Não foi possível cancelar o ofício. Tente novamente.",
+        description,
       });
     } finally {
       setCancelando(false);
@@ -490,3 +500,4 @@ export default function OficioDetalhe() {
     </Layout>
   );
 }
+
