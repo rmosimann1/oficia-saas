@@ -228,3 +228,121 @@ Para atualizar `gerar-sugestao`:
 2. Deploy da função:
 - `npx supabase functions deploy gerar-sugestao`
 3. Testar no app: `Novo Ofício -> Sugestão IA`.
+
+## Multi-tenant (implementado em março/2026)
+
+### Estado atual
+
+- O projeto já possui base multi-tenant funcional no banco (mesma database, múltiplas organizações).
+- O frontend já possui contexto de organização no `AuthContext` e seletor de organização no `Layout`.
+- O isolamento de dados por organização está ativo para:
+- `oficios`
+- `configuracoes_ia`
+- A numeração de ofícios agora é por `organization_id + ano`.
+
+### Migrations aplicadas para multi-tenant
+
+- `20260310143000_multitenant_foundation.sql`
+- `20260310152000_fix_create_organization_ambiguity.sql`
+- `20260310162000_phase2_org_isolation.sql`
+- `20260310170000_phase3_org_numbering_and_rpc.sql`
+
+### Tabelas novas (multi-tenant)
+
+- `public.organizations`
+- `public.organization_members`
+- `public.org_oficio_counters`
+
+### Colunas novas
+
+- `public.profiles.current_organization_id`
+- `public.oficios.organization_id`
+- `public.configuracoes_ia.organization_id`
+
+### Funções novas/revisadas
+
+- `public.has_org_role(_user_id, _organization_id, _role)`
+- `public.get_user_current_org_id(_user_id default auth.uid())`
+- `public.create_organization(...)`
+- `public.add_member_to_organization(...)`
+- `public.set_org_next_oficio_number(...)`
+- `public.set_current_organization(...)`
+- `public.get_next_oficio_number(p_organization_id, p_ano)` (assinatura revisada)
+- `public.criar_oficio(...)` (usa organização atual)
+- `public.cancelar_oficio(p_id)` (valida organização atual)
+
+## Playbook operacional (SaaS multi-tenant)
+
+### 1) Criar nova organização
+
+No SQL Editor, executar na ordem:
+
+1. Buscar `user_id` do dono/admin inicial:
+- `select id, email from auth.users where email = 'EMAIL_DO_ADMIN';`
+
+2. Criar organização:
+- `select * from public.create_organization('NOME_ORG', 'slug-org', 'UUID_OWNER'::uuid, 'trial', 3, 14);`
+
+3. Validar:
+- `select id, name, slug, plan, status, trial_oficio_limit, trial_ends_at from public.organizations where slug = 'slug-org';`
+
+### 2) Adicionar (ou promover) admin na organização
+
+No SQL Editor:
+
+1. Garantir que o usuário existe:
+- `select id, email from auth.users where email = 'EMAIL_ADMIN';`
+
+2. Vincular como admin:
+- `select public.add_member_to_organization('UUID_ORG'::uuid, 'UUID_USER'::uuid, 'admin');`
+
+3. Confirmar vínculo:
+- `select om.organization_id, om.user_id, om.role from public.organization_members om where om.organization_id = 'UUID_ORG'::uuid and om.user_id = 'UUID_USER'::uuid;`
+
+### 3) Definir número inicial por ano (ex.: iniciar em 1)
+
+No SQL Editor:
+
+- `select public.set_org_next_oficio_number('UUID_ORG'::uuid, 2026, 1);`
+- `select * from public.org_oficio_counters where organization_id = 'UUID_ORG'::uuid and ano = 2026;`
+
+### 4) Excluir organização (procedimento seguro)
+
+Importante:
+
+- Com o estado atual do schema, `oficios` referencia `organizations` com `ON DELETE RESTRICT`.
+- Portanto, uma organização com ofícios não poderá ser excluída sem tratar esses registros antes.
+- Em produção, preferir desativar (`status = 'canceled'`) em vez de excluir.
+
+Procedimento recomendado:
+
+1. Verificar se há ofícios:
+- `select count(*) from public.oficios where organization_id = 'UUID_ORG'::uuid;`
+
+2. Se count > 0:
+- Não excluir.
+- Aplicar soft-offboarding:
+`update public.organizations set status = 'canceled' where id = 'UUID_ORG'::uuid;`
+
+3. Se count = 0 e exclusão for necessária:
+- `delete from public.organizations where id = 'UUID_ORG'::uuid;`
+
+4. Confirmar:
+- `select id, slug from public.organizations where id = 'UUID_ORG'::uuid;`
+
+### 5) Trocar organização atual de um usuário (suporte)
+
+Via app:
+
+- Usar seletor de organização no header (quando usuário pertence a 2+ organizações).
+
+Via SQL Editor (suporte/manual):
+
+- `update public.profiles set current_organization_id = 'UUID_ORG'::uuid where user_id = 'UUID_USER'::uuid;`
+
+## Regras para operação multi-tenant
+
+- Nunca executar `delete` direto em organização com ofícios ativos.
+- Sempre validar `organization_members` e `profiles.current_organization_id` após onboarding.
+- Sempre definir contador inicial do ano antes de liberar operação para cliente novo.
+- Em incidentes, preferir rollback via tag/branch e não hotfix direto na `main`.
