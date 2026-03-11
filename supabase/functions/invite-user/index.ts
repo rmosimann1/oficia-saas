@@ -6,6 +6,13 @@ const corsHeaders = {
     "authorization, x-client-info, apikey, content-type",
 };
 
+function jsonResponse(body: unknown, status = 200) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { headers: corsHeaders });
@@ -18,44 +25,55 @@ Deno.serve(async (req) => {
 
     const authHeader = req.headers.get("Authorization");
     if (!authHeader) {
-      return new Response(
-        JSON.stringify({ error: "Não autorizado" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+      return jsonResponse({ error: "Nao autorizado" }, 401);
     }
 
     const anonClient = createClient(supabaseUrl, anonKey, {
       global: { headers: { Authorization: authHeader } },
     });
 
-    const { data: { user }, error: userError } = await anonClient.auth.getUser();
-    if (userError || !user) {
-      return new Response(
-        JSON.stringify({ error: "Não autorizado" }),
-        { status: 401, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+    const {
+      data: { user: callerUser },
+      error: callerError,
+    } = await anonClient.auth.getUser();
+
+    if (callerError || !callerUser) {
+      return jsonResponse({ error: "Nao autorizado" }, 401);
     }
 
     const adminClient = createClient(supabaseUrl, serviceRoleKey);
-    const { data: isAdmin } = await adminClient.rpc("has_role", {
-      _user_id: user.id,
-      _role: "admin",
-    });
 
-    if (!isAdmin) {
-      return new Response(
-        JSON.stringify({ error: "Apenas administradores podem convidar usuários" }),
-        { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    const { data: currentOrgId, error: orgError } = await adminClient.rpc(
+      "get_user_current_org_id",
+      { _user_id: callerUser.id },
+    );
+
+    if (orgError || !currentOrgId) {
+      return jsonResponse({ error: "Admin sem organizacao atual" }, 400);
+    }
+
+    const { data: isOrgAdmin, error: orgAdminError } = await adminClient.rpc(
+      "has_org_role",
+      {
+        _user_id: callerUser.id,
+        _organization_id: currentOrgId,
+        _role: "admin",
+      },
+    );
+
+    if (orgAdminError || !isOrgAdmin) {
+      return jsonResponse(
+        { error: "Apenas admins da organizacao podem convidar usuarios" },
+        403,
       );
     }
 
     const { email } = await req.json();
-    if (!email) {
-      return new Response(
-        JSON.stringify({ error: "E-mail é obrigatório" }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
+    if (!email || typeof email !== "string") {
+      return jsonResponse({ error: "E-mail e obrigatorio" }, 400);
     }
+
+    const normalizedEmail = email.trim().toLowerCase();
 
     const inviteRedirectUrl =
       Deno.env.get("INVITE_REDIRECT_URL") ||
@@ -63,55 +81,123 @@ Deno.serve(async (req) => {
       Deno.env.get("FRONTEND_URL") ||
       undefined;
 
-    let data: any = null;
-    let error: any = null;
+    let invitedUserId: string | null = null;
     let usedFallback = false;
+    let linkedExistingUser = false;
 
-    if (inviteRedirectUrl) {
-      const firstAttempt = await adminClient.auth.admin.inviteUserByEmail(email, {
-        redirectTo: inviteRedirectUrl,
-      });
-      data = firstAttempt.data;
-      error = firstAttempt.error;
+    const linkUserToCurrentOrg = async (targetUserId: string) => {
+      const { error: memberError } = await adminClient
+        .from("organization_members")
+        .upsert(
+          {
+            organization_id: currentOrgId,
+            user_id: targetUserId,
+            role: "member",
+          },
+          { onConflict: "organization_id,user_id" },
+        );
 
-      const shouldFallback =
-        !!error &&
-        typeof error.message === "string" &&
-        /redirect|url|uri|allow/i.test(error.message);
+      if (memberError) throw memberError;
 
-      if (shouldFallback) {
-        console.warn("Invite with redirect failed, retrying without redirectTo:", error.message);
-        const secondAttempt = await adminClient.auth.admin.inviteUserByEmail(email);
-        data = secondAttempt.data;
-        error = secondAttempt.error;
+      const { error: profileUpsertError } = await adminClient
+        .from("profiles")
+        .upsert(
+          {
+            user_id: targetUserId,
+            email: normalizedEmail,
+          },
+          { onConflict: "user_id" },
+        );
+
+      if (profileUpsertError) throw profileUpsertError;
+
+      const { error: profileUpdateError } = await adminClient
+        .from("profiles")
+        .update({ current_organization_id: currentOrgId })
+        .eq("user_id", targetUserId)
+        .is("current_organization_id", null);
+
+      if (profileUpdateError) throw profileUpdateError;
+    };
+
+    const inviteWithFallback = async () => {
+      if (inviteRedirectUrl) {
+        const firstAttempt = await adminClient.auth.admin.inviteUserByEmail(
+          normalizedEmail,
+          { redirectTo: inviteRedirectUrl },
+        );
+
+        if (!firstAttempt.error) {
+          return firstAttempt;
+        }
+
+        const shouldFallback =
+          typeof firstAttempt.error.message === "string" &&
+          /redirect|url|uri|allow/i.test(firstAttempt.error.message);
+
+        if (!shouldFallback) {
+          return firstAttempt;
+        }
+
+        const secondAttempt = await adminClient.auth.admin.inviteUserByEmail(
+          normalizedEmail,
+        );
+
         usedFallback = !secondAttempt.error;
+        return secondAttempt;
+      }
+
+      return await adminClient.auth.admin.inviteUserByEmail(normalizedEmail);
+    };
+
+    const inviteResult = await inviteWithFallback();
+
+    if (!inviteResult.error) {
+      invitedUserId = inviteResult.data.user?.id ?? null;
+      if (invitedUserId) {
+        await linkUserToCurrentOrg(invitedUserId);
       }
     } else {
-      const directAttempt = await adminClient.auth.admin.inviteUserByEmail(email);
-      data = directAttempt.data;
-      error = directAttempt.error;
+      const alreadyRegistered =
+        typeof inviteResult.error.message === "string" &&
+        /already\s+been\s+registered|already\s+registered/i.test(
+          inviteResult.error.message,
+        );
+
+      if (!alreadyRegistered) {
+        return jsonResponse({ error: inviteResult.error.message }, 400);
+      }
+
+      const { data: existingProfile, error: profileLookupError } = await adminClient
+        .from("profiles")
+        .select("user_id")
+        .ilike("email", normalizedEmail)
+        .maybeSingle();
+
+      if (profileLookupError || !existingProfile?.user_id) {
+        return jsonResponse(
+          { error: "Usuario ja existe, mas nao foi possivel vincular a organizacao" },
+          400,
+        );
+      }
+
+      invitedUserId = existingProfile.user_id;
+      linkedExistingUser = true;
+      await linkUserToCurrentOrg(invitedUserId);
     }
 
-    if (error) {
-      return new Response(
-        JSON.stringify({ error: error.message }),
-        { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-      );
-    }
-
-    return new Response(
-      JSON.stringify({
-        success: true,
-        user: data.user,
-        redirectTo: inviteRedirectUrl ?? null,
-        usedFallback,
-      }),
-      { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } }
-    );
-  } catch (error: any) {
-    return new Response(
-      JSON.stringify({ error: error.message }),
-      { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } }
+    return jsonResponse({
+      success: true,
+      userId: invitedUserId,
+      organizationId: currentOrgId,
+      redirectTo: inviteRedirectUrl ?? null,
+      usedFallback,
+      linkedExistingUser,
+    });
+  } catch (error: unknown) {
+    return jsonResponse(
+      { error: error instanceof Error ? error.message : "Erro ao convidar usuario" },
+      500,
     );
   }
 });

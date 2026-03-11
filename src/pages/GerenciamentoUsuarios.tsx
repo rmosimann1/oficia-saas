@@ -36,33 +36,64 @@ import {
 } from "@/components/ui/table";
 import { Users, UserPlus, Loader2, Mail, Shield, User, Trash2 } from "lucide-react";
 
+interface OrgMemberRow {
+  user_id: string;
+  role: "admin" | "member";
+}
+
+interface ProfileRow {
+  user_id: string;
+  email: string | null;
+  created_at: string;
+}
+
 export default function GerenciamentoUsuarios() {
   const { toast } = useToast();
-  const { user } = useAuth();
+  const { user, currentOrganizationId } = useAuth();
+  const fromTable = (table: string) => supabase.from(table as never);
   const [inviteEmail, setInviteEmail] = useState("");
   const [inviting, setInviting] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
 
   const { data: users, isLoading, refetch } = useQuery({
-    queryKey: ["admin-users"],
+    queryKey: ["admin-users", currentOrganizationId],
     queryFn: async () => {
+      if (!currentOrganizationId) return [];
+
+      const { data: members, error: membersError } = await fromTable("organization_members")
+        .select("user_id, role")
+        .eq("organization_id", currentOrganizationId);
+
+      if (membersError) throw membersError;
+
+      const memberRows = (members || []) as OrgMemberRow[];
+      if (memberRows.length === 0) return [];
+
+      const userIds = memberRows.map((m) => m.user_id);
+
       const { data: profiles, error: profilesError } = await supabase
         .from("profiles")
-        .select("user_id, email, created_at");
+        .select("user_id, email, created_at")
+        .in("user_id", userIds);
+
       if (profilesError) throw profilesError;
 
-      const { data: roles, error: rolesError } = await supabase
-        .from("user_roles")
-        .select("user_id, role");
-      if (rolesError) throw rolesError;
+      const profileMap = new Map(
+        ((profiles || []) as ProfileRow[]).map((p) => [p.user_id, p]),
+      );
 
-      const rolesMap = new Map(roles?.map((r) => [r.user_id, r.role]) ?? []);
-
-      return (profiles ?? []).map((p) => ({
-        ...p,
-        role: rolesMap.get(p.user_id) ?? "user",
-      }));
+      return memberRows
+        .map((m) => {
+          const profile = profileMap.get(m.user_id);
+          return {
+            user_id: m.user_id,
+            role: m.role,
+            email: profile?.email ?? "(sem e-mail)",
+            created_at: profile?.created_at ?? new Date().toISOString(),
+          };
+        })
+        .sort((a, b) => a.email.localeCompare(b.email));
     },
   });
 
@@ -79,24 +110,24 @@ export default function GerenciamentoUsuarios() {
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
+      const message = data?.linkedExistingUser
+        ? `Usuario existente vinculado a organizacao com sucesso: ${inviteEmail}.`
+        : `Convite enviado para ${inviteEmail}.`;
+
       toast({
-        title: "Convite enviado",
-        description: `Um e-mail de convite foi enviado para ${inviteEmail}.`,
+        title: "Operacao concluida",
+        description: message,
       });
+
       setInviteEmail("");
       setDialogOpen(false);
       refetch();
-    } catch (error: any) {
-      const msg = error.message || "";
-      const isAlreadyRegistered =
-        msg.toLowerCase().includes("already been registered") ||
-        msg.toLowerCase().includes("already registered");
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Erro ao convidar";
       toast({
         variant: "destructive",
-        title: isAlreadyRegistered ? "Usuário já cadastrado" : "Erro ao convidar",
-        description: isAlreadyRegistered
-          ? "Este e-mail já está registrado no sistema."
-          : msg || "Não foi possível enviar o convite.",
+        title: "Erro ao convidar",
+        description: message,
       });
     } finally {
       setInviting(false);
@@ -114,15 +145,19 @@ export default function GerenciamentoUsuarios() {
       if (data?.error) throw new Error(data.error);
 
       toast({
-        title: "Usuário excluído",
-        description: "O usuário foi removido do sistema com sucesso.",
+        title: "Usuario removido",
+        description:
+          data?.deletedGlobally === true
+            ? "Usuario removido da organizacao e excluido globalmente."
+            : "Usuario removido apenas da organizacao atual.",
       });
       refetch();
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const message = error instanceof Error ? error.message : "Erro ao excluir usuario";
       toast({
         variant: "destructive",
         title: "Erro ao excluir",
-        description: error.message || "Não foi possível excluir o usuário.",
+        description: message,
       });
     } finally {
       setDeletingId(null);
@@ -139,28 +174,28 @@ export default function GerenciamentoUsuarios() {
             </div>
             <div>
               <h2 className="text-xl font-semibold text-foreground">
-                Gerenciamento de Usuários
+                Gerenciamento de Usuarios
               </h2>
               <p className="text-sm text-muted-foreground">
-                Gerencie os usuários e convide novos membros
+                Gerencie os usuarios da organizacao atual
               </p>
             </div>
           </div>
 
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="gap-2">
+              <Button className="gap-2" disabled={!currentOrganizationId}>
                 <UserPlus className="w-4 h-4" />
-                Convidar Usuário
+                Convidar Usuario
               </Button>
             </DialogTrigger>
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>Convidar novo usuário</DialogTitle>
+                <DialogTitle>Convidar novo usuario</DialogTitle>
               </DialogHeader>
               <form onSubmit={handleInvite} className="space-y-4">
                 <div className="space-y-2">
-                  <Label htmlFor="invite-email">E-mail do usuário</Label>
+                  <Label htmlFor="invite-email">E-mail do usuario</Label>
                   <div className="relative">
                     <Mail className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
                     <Input
@@ -174,8 +209,7 @@ export default function GerenciamentoUsuarios() {
                     />
                   </div>
                   <p className="text-xs text-muted-foreground">
-                    O usuário receberá um e-mail com link para criar sua conta.
-                    O convite é válido por 24 horas.
+                    O usuario sera convidado ou vinculado a organizacao atual.
                   </p>
                 </div>
                 <Button type="submit" className="w-full" disabled={inviting}>
@@ -187,7 +221,7 @@ export default function GerenciamentoUsuarios() {
                   ) : (
                     <>
                       <UserPlus className="w-4 h-4 mr-2" />
-                      Enviar Convite
+                      Confirmar
                     </>
                   )}
                 </Button>
@@ -208,7 +242,7 @@ export default function GerenciamentoUsuarios() {
                   <TableHead>E-mail</TableHead>
                   <TableHead>Papel</TableHead>
                   <TableHead>Cadastro</TableHead>
-                  <TableHead className="w-[80px]">Ações</TableHead>
+                  <TableHead className="w-[80px]">Acoes</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -227,7 +261,7 @@ export default function GerenciamentoUsuarios() {
                           ) : (
                             <User className="w-3 h-3" />
                           )}
-                          {u.role === "admin" ? "Admin" : "Usuário"}
+                          {u.role === "admin" ? "Admin" : "Usuario"}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-muted-foreground">
@@ -253,13 +287,10 @@ export default function GerenciamentoUsuarios() {
                             <AlertDialogContent>
                               <AlertDialogHeader>
                                 <AlertDialogTitle>
-                                  Excluir usuário
+                                  Remover usuario da organizacao
                                 </AlertDialogTitle>
                                 <AlertDialogDescription>
-                                  Tem certeza que deseja excluir o usuário{" "}
-                                  <strong>{u.email}</strong>? Esta ação não pode
-                                  ser desfeita. Os ofícios criados por este
-                                  usuário serão preservados.
+                                  Tem certeza que deseja remover <strong>{u.email}</strong> da organizacao atual?
                                 </AlertDialogDescription>
                               </AlertDialogHeader>
                               <AlertDialogFooter>
@@ -268,7 +299,7 @@ export default function GerenciamentoUsuarios() {
                                   onClick={() => handleDelete(u.user_id)}
                                   className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
                                 >
-                                  Excluir permanentemente
+                                  Confirmar
                                 </AlertDialogAction>
                               </AlertDialogFooter>
                             </AlertDialogContent>
@@ -284,7 +315,7 @@ export default function GerenciamentoUsuarios() {
                       colSpan={4}
                       className="text-center text-muted-foreground py-8"
                     >
-                      Nenhum usuário encontrado.
+                      Nenhum usuario encontrado nesta organizacao.
                     </TableCell>
                   </TableRow>
                 )}
