@@ -346,3 +346,42 @@ Via SQL Editor (suporte/manual):
 - Sempre validar `organization_members` e `profiles.current_organization_id` após onboarding.
 - Sempre definir contador inicial do ano antes de liberar operação para cliente novo.
 - Em incidentes, preferir rollback via tag/branch e não hotfix direto na `main`.
+## Hotfix pós-go-live (11/03/2026)
+
+### Problema identificado
+
+- Admin com acesso a múltiplas organizações convidava usuário em uma organização, mas o usuário acabava operando na `default`.
+- Remoção de usuário estava global (apagava `auth.users` diretamente), causando efeito colateral entre organizações.
+- Tela de gerenciamento de usuários listava usuários globais, não membros da organização atual.
+
+### Correções aplicadas
+
+- `supabase/functions/invite-user/index.ts`
+- Convite agora valida admin da organização atual (`has_org_role` + `get_user_current_org_id`).
+- Usuário convidado (novo ou já existente) é vinculado em `organization_members` da organização atual.
+- `profiles.current_organization_id` só é definido quando estiver `NULL` (não força troca indevida para usuários já ativos em outra org).
+
+- `supabase/functions/delete-user/index.ts`
+- Remoção agora é por organização atual (remove vínculo em `organization_members`).
+- Só exclui globalmente (`auth.users`) se o usuário não tiver vínculo em nenhuma outra organização.
+- Impede remover o único admin da organização.
+
+- `src/pages/GerenciamentoUsuarios.tsx`
+- Lista usuários apenas da organização atual.
+- Mensagens de UI ajustadas para "remover da organização".
+
+- `supabase/migrations/20260311113000_disable_default_org_auto_membership.sql`
+- Remove trigger `on_auth_user_created_default_org_member` para impedir auto-vínculo de todo usuário novo na `default`.
+
+### Deploy operacional deste hotfix
+
+1. Push do código na `main`.
+2. Aplicar migration:
+- `npx supabase db push`
+3. Deploy das edge functions:
+- `npx supabase functions deploy invite-user`
+- `npx supabase functions deploy delete-user`
+4. Teste de regressão mínimo:
+- Convidar usuário na organização A e confirmar que ele entra na A.
+- Verificar que ele não aparece automaticamente em outra organização.
+- Remover usuário da A e confirmar que não afeta vínculo em outras organizações.
