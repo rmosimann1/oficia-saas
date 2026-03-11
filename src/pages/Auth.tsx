@@ -26,7 +26,7 @@
         });
         if (error) throw error;
         toast({
-          title: "Autenticação realizada",
+          title: "AutenticaÃ§Ã£o realizada",
           description: "Bem-vindo ao sistema.",
         });
         navigate("/");
@@ -35,9 +35,9 @@
        if (error.message?.includes("Invalid login credentials")) {
          message = "E-mail ou senha incorretos.";
        } else if (error.message?.includes("User already registered")) {
-         message = "Este e-mail já está cadastrado.";
+         message = "Este e-mail jÃ¡ estÃ¡ cadastrado.";
        } else if (error.message?.includes("Password should be at least")) {
-         message = "A senha deve ter no mínimo 6 caracteres.";
+         message = "A senha deve ter no mÃ­nimo 6 caracteres.";
        }
        toast({
          variant: "destructive",
@@ -60,17 +60,17 @@
              </div>
              <div>
                <h1 className="text-lg font-semibold text-foreground">
-                 Controle Formal de Ofícios
+                 OficIA
                </h1>
                <p className="text-xs text-muted-foreground">
-                 Sistema de Numeração Sequencial
+                 Gestão e criação de ofícios com IA
                </p>
              </div>
            </div>
          </div>
        </header>
  
-       {/* Área de login */}
+       {/* Ãrea de login */}
        <main className="flex-1 flex items-center justify-center p-4">
          <div className="w-full max-w-md animate-fade-in">
            <div className="card-formal">
@@ -111,7 +111,7 @@
                    <Input
                      id="password"
                      type="password"
-                     placeholder="••••••••"
+                     placeholder="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
                      value={password}
                      onChange={(e) => setPassword(e.target.value)}
                      className="pl-10"
