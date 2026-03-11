@@ -23,7 +23,7 @@ export default function UpdatePassword() {
       toast({
         variant: "destructive",
         title: "Erro",
-        description: "As senhas não coincidem.",
+        description: "As senhas n\u00E3o coincidem.",
       });
       return;
     }
@@ -32,7 +32,7 @@ export default function UpdatePassword() {
       toast({
         variant: "destructive",
         title: "Erro",
-        description: "A senha deve ter no mínimo 6 caracteres.",
+        description: "A senha deve ter no m\u00EDnimo 6 caracteres.",
       });
       return;
     }
@@ -48,11 +48,12 @@ export default function UpdatePassword() {
       });
       clearPasswordSetup();
       navigate("/", { replace: true });
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : "Tente novamente.";
       toast({
         variant: "destructive",
         title: "Erro ao definir senha",
-        description: error.message || "Tente novamente.",
+        description: errorMessage,
       });
     } finally {
       setLoading(false);
@@ -68,11 +69,9 @@ export default function UpdatePassword() {
               <FileText className="w-6 h-6" />
             </div>
             <div>
-              <h1 className="text-lg font-semibold text-foreground">
-                Controle Formal de Ofícios
-              </h1>
+              <h1 className="text-lg font-semibold text-foreground">OficIA</h1>
               <p className="text-xs text-muted-foreground">
-                Sistema de Numeração Sequencial
+                {"Gest\u00E3o e cria\u00E7\u00E3o de of\u00EDcios com IA"}
               </p>
             </div>
           </div>
@@ -101,7 +100,7 @@ export default function UpdatePassword() {
                   <Input
                     id="password"
                     type="password"
-                    placeholder="••••••••"
+                    placeholder="Digite sua nova senha"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="pl-10"
@@ -120,7 +119,7 @@ export default function UpdatePassword() {
                   <Input
                     id="confirm-password"
                     type="password"
-                    placeholder="••••••••"
+                    placeholder="Repita a nova senha"
                     value={confirmPassword}
                     onChange={(e) => setConfirmPassword(e.target.value)}
                     className="pl-10"
@@ -151,7 +150,7 @@ export default function UpdatePassword() {
           </div>
 
           <p className="text-center text-xs text-muted-foreground mt-6">
-            Após definir sua senha, você poderá acessar o sistema normalmente
+            {"Ap\u00F3s definir sua senha, voc\u00EA poder\u00E1 acessar o sistema normalmente"}
           </p>
         </div>
       </main>
