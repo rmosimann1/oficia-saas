@@ -385,3 +385,26 @@ Via SQL Editor (suporte/manual):
 - Convidar usuário na organização A e confirmar que ele entra na A.
 - Verificar que ele não aparece automaticamente em outra organização.
 - Remover usuário da A e confirmar que não afeta vínculo em outras organizações.
+## Atualização de domínio (março/2026)
+
+- Domínio principal de produção: `https://oficia.ia.br`
+- Subdomínio de cliente configurado: `https://acaert.oficia.ia.br`
+
+### Supabase Auth (estado atual esperado)
+
+- `Site URL`: `https://oficia.ia.br`
+- Redirects permitidos incluem:
+- `https://oficia.ia.br/*`
+- `https://acaert.oficia.ia.br/*`
+- `http://localhost:8080/*` (desenvolvimento local)
+
+### DNS / Vercel
+
+- Produção atende em `oficia.ia.br`
+- `www.oficia.ia.br` pode redirecionar para domínio primário na Vercel
+- Subdomínios de clientes exigem configuração em Cloudflare + Vercel (não apenas no Supabase)
+
+### Secrets relacionados ao domínio
+
+- `INVITE_REDIRECT_URL` deve apontar para `https://oficia.ia.br/update-password` (ou subdomínio do tenant quando aplicável)
+- `OPENROUTER_SITE_URL` deve usar `https://oficia.ia.br`
