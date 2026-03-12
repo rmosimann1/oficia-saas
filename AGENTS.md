@@ -408,3 +408,12 @@ Via SQL Editor (suporte/manual):
 
 - `INVITE_REDIRECT_URL` deve apontar para `https://oficia.ia.br/update-password` (ou subdomínio do tenant quando aplicável)
 - `OPENROUTER_SITE_URL` deve usar `https://oficia.ia.br`
+### Regras de acesso por papel (estado atual)
+
+- Usuario user pode visualizar todos os oficios da sua organizacao atual.
+- Usuario user nao pode visualizar oficios de outras organizacoes.
+- Usuario user so pode cancelar oficio criado por ele mesmo.
+- Usuario admin pode visualizar todos os oficios da organizacao atual.
+- Usuario admin pode cancelar qualquer oficio da organizacao atual.
+- Nenhum papel de aplicacao (admin/user) deve ultrapassar o isolamento entre organizacoes definido por RLS.
+
