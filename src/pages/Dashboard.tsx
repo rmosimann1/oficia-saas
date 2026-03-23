@@ -131,7 +131,7 @@ export default function Dashboard() {
     }
 
     if (customFilters.meioEnvio && customFilters.meioEnvio !== "todos") {
-      nextQuery = nextQuery.eq("meio_envio", customFilters.meioEnvio as "manual" | "email" | "correios" | "protocolo");
+      nextQuery = nextQuery.eq("meio_envio", customFilters.meioEnvio as "manual" | "email" | "correios" | "protocolo" | "whatsapp");
     }
 
     if (customFilters.dataInicio) {
@@ -317,7 +317,8 @@ export default function Dashboard() {
                   <SelectItem value="manual">Manual</SelectItem>
                   <SelectItem value="email">E-mail</SelectItem>
                   <SelectItem value="correios">Correios</SelectItem>
-                  <SelectItem value="protocolo">Protocolo</SelectItem>
+                  <SelectItem value="protocolo">Portal</SelectItem>
+                  <SelectItem value="whatsapp">WhatsApp</SelectItem>
                 </SelectContent>
               </Select>
             </div>

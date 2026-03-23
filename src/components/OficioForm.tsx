@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -14,6 +14,7 @@ import {
 } from "@/components/ui/select";
 import { useToast } from "@/hooks/use-toast";
 import { useConfiguracoesIA } from "@/hooks/useConfiguracoesIA";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   Loader2,
   Sparkles,
@@ -22,7 +23,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 
-type MeioEnvio = "manual" | "email" | "correios" | "protocolo";
+type MeioEnvio = "manual" | "email" | "correios" | "protocolo" | "whatsapp";
 
 interface FormData {
   tema: string;
@@ -37,6 +38,7 @@ export function OficioForm() {
   const navigate = useNavigate();
   const { toast } = useToast();
   const { getPromptInstitucional } = useConfiguracoesIA();
+  const { user } = useAuth();
 
   const [formData, setFormData] = useState<FormData>({
     tema: "",
@@ -53,6 +55,11 @@ export function OficioForm() {
     numero: string;
     id: string;
   } | null>(null);
+
+  useEffect(() => {
+    const email = user?.email ?? "";
+    setFormData((prev) => ({ ...prev, remetente: email }));
+  }, [user?.email]);
 
   const handleChange = (
     field: keyof FormData,
@@ -132,7 +139,7 @@ export function OficioForm() {
       const { data, error } = await supabase.rpc("criar_oficio", {
         p_tema: formData.tema,
         p_destinatario: formData.destinatario,
-        p_remetente: formData.remetente,
+        p_remetente: user?.email ?? formData.remetente,
         p_meio_envio: formData.meioEnvio,
         p_texto_final: formData.textoFinal,
         p_assunto: formData.assunto,
@@ -256,10 +263,10 @@ export function OficioForm() {
             <Label htmlFor="remetente">Remetente *</Label>
             <Input
               id="remetente"
-              placeholder="Ex: Departamento de Planejamento"
+              placeholder="E-mail do usuário logado"
               value={formData.remetente}
-              onChange={(e) => handleChange("remetente", e.target.value)}
-              disabled={loadingSubmit}
+              readOnly
+              disabled
             />
           </div>
 
@@ -278,7 +285,8 @@ export function OficioForm() {
                 <SelectItem value="manual">Manual</SelectItem>
                 <SelectItem value="email">E-mail</SelectItem>
                 <SelectItem value="correios">Correios</SelectItem>
-                <SelectItem value="protocolo">Protocolo</SelectItem>
+                <SelectItem value="protocolo">Portal</SelectItem>
+                <SelectItem value="whatsapp">WhatsApp</SelectItem>
               </SelectContent>
             </Select>
           </div>

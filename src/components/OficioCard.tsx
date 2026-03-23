@@ -23,7 +23,8 @@ const meioEnvioLabels: Record<string, string> = {
   manual: "Manual",
   email: "E-mail",
   correios: "Correios",
-  protocolo: "Protocolo",
+  protocolo: "Portal",
+  whatsapp: "WhatsApp",
 };
 
 export function OficioCard({

@@ -4,8 +4,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { jsPDF } from "jspdf";
 import { instituicaoConfig } from "@/config/institucional";
 import { useToast } from "@/hooks/use-toast";
@@ -55,8 +53,17 @@ const meioEnvioLabels: Record<string, string> = {
   manual: "Entrega Manual",
   email: "E-mail",
   correios: "Correios",
-  protocolo: "Protocolo",
+  protocolo: "Portal",
+  whatsapp: "WhatsApp",
 };
+
+const ACAERT_GREEN: [number, number, number] = [4, 94, 44];
+const FOOTER_LINES = [
+  "Avenida Engenheiro Max de Souza, 206",
+  "Max Tower Business Center - 1 Andar",
+  "Coqueiros - Florianopolis/SC",
+  "CEP 88080-000",
+];
 
 export default function OficioDetalhe() {
   const { id } = useParams();
@@ -84,11 +91,11 @@ export default function OficioDetalhe() {
       if (error) throw error;
       setOficio(data as Oficio);
     } catch (error) {
-      console.error("Erro ao carregar ofício:", error);
+      console.error("Erro ao carregar oficio:", error);
       toast({
         variant: "destructive",
         title: "Erro ao carregar",
-        description: "Não foi possível carregar os dados do ofício.",
+        description: "Nao foi possivel carregar os dados do oficio.",
       });
     } finally {
       setLoading(false);
@@ -108,19 +115,19 @@ export default function OficioDetalhe() {
 
       setOficio({ ...oficio, status: "cancelado" });
       toast({
-        title: "Ofício cancelado",
-        description: "O ofício foi cancelado com sucesso.",
+        title: "Oficio cancelado",
+        description: "O oficio foi cancelado com sucesso.",
       });
-    } catch (error) {
-      console.error("Erro ao cancelar ofício:", error);
+    } catch (error: any) {
+      console.error("Erro ao cancelar oficio:", error);
 
       const message = String(error?.message || "").toLowerCase();
-      let description = "Não foi possível cancelar o ofício. Tente novamente.";
+      let description = "Nao foi possivel cancelar o oficio. Tente novamente.";
 
-      if (message.includes("sem permissao") || message.includes("sem permiss�o")) {
-        description = "Você não tem permissão para cancelar ofício criado por outro usuário.";
+      if (message.includes("sem permissao") || message.includes("sem permissão")) {
+        description = "Voce nao tem permissao para cancelar oficio criado por outro usuario.";
       } else if (message.includes("nao autorizado") || message.includes("não autorizado")) {
-        description = "Você precisa estar autenticado para cancelar um ofício.";
+        description = "Voce precisa estar autenticado para cancelar um oficio.";
       }
 
       toast({
@@ -148,19 +155,17 @@ export default function OficioDetalhe() {
     return (
       <Layout>
         <div className="card-formal text-center py-12">
-          <p className="text-muted-foreground mb-4">Ofício não encontrado.</p>
+          <p className="text-muted-foreground mb-4">Oficio nao encontrado.</p>
           <Button variant="outline" onClick={() => navigate("/")}>
-            Voltar à listagem
+            Voltar a listagem
           </Button>
         </div>
       </Layout>
     );
   }
 
-  // Garantir que a data seja exibida em UTC-3
   const date = new Date(oficio.data_criacao);
 
-  // Formatar data em UTC-3
   const dataFormatada = new Intl.DateTimeFormat("pt-BR", {
     day: "numeric",
     month: "long",
@@ -171,11 +176,18 @@ export default function OficioDetalhe() {
     timeZone: "America/Sao_Paulo",
   }).format(date);
 
+  const dataSomenteData = new Intl.DateTimeFormat("pt-BR", {
+    day: "2-digit",
+    month: "long",
+    year: "numeric",
+    timeZone: "America/Sao_Paulo",
+  }).format(date);
+
   const handleGerarPDF = async () => {
     if (!oficio) return;
+
     setGerandoPDF(true);
 
-    // Função helper para carregar logo
     const loadLogoAsBase64 = async (url: string): Promise<string | null> => {
       try {
         const response = await fetch(url);
@@ -195,116 +207,168 @@ export default function OficioDetalhe() {
     try {
       const doc = new jsPDF();
       const pageWidth = doc.internal.pageSize.getWidth();
-      const margin = 20;
-      const contentWidth = pageWidth - margin * 2;
-      let yPosition = 20;
+      const pageHeight = doc.internal.pageSize.getHeight();
+      const marginLeft = 20;
+      const marginRight = 20;
+      const contentWidth = pageWidth - marginLeft - marginRight;
 
-      // 1. Carregar Logo (Async/Await Explícito)
+      const fontSize = 12;
+      const lineHeight = fontSize * 1.25 * 0.352778;
+      const contentBottom = pageHeight - 34;
+      const contentTopRegular = 46;
+      const contentTopFirstPage = 68;
+
+      let yPosition = contentTopFirstPage;
+      let currentPage = 1;
+
       let logoBase64: string | null = null;
       if (instituicaoConfig.logoUrl) {
         logoBase64 = await loadLogoAsBase64(instituicaoConfig.logoUrl);
       }
 
-      // Adicionar logo se carregou
-      if (logoBase64 && logoBase64.startsWith("data:image")) {
-        // Calcular dimensões (assumindo proporção ou fixo)
-        const imgWidth = 40;
-        const imgProps = new Image();
-        imgProps.src = logoBase64;
-        await new Promise((resolve) => { imgProps.onload = resolve; }); // Esperar carregar props da imagem
-
-        const imgHeight = (imgProps.height * imgWidth) / imgProps.width;
-        const xLogo = (pageWidth - imgWidth) / 2;
-
-        doc.addImage(logoBase64, "PNG", xLogo, yPosition, imgWidth, imgHeight);
-        yPosition += imgHeight + 10;
-      }
-
-      // 2. Cabeçalho Institucional
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(14);
-      doc.text(instituicaoConfig.nome.toUpperCase(), pageWidth / 2, yPosition, {
-        align: "center",
-      });
-      yPosition += 8;
-
-      doc.setFontSize(10);
-      doc.setFont("helvetica", "normal");
-      doc.text(instituicaoConfig.endereco, pageWidth / 2, yPosition, {
-        align: "center",
-      });
-      yPosition += 20;
-
-      // Linha separadora
-      doc.setLineWidth(0.5);
-      doc.line(margin, yPosition - 10, pageWidth - margin, yPosition - 10);
-
-      // Marca d'água de Cancelado se necessário
-      if (oficio.status === "cancelado") {
-        doc.setTextColor(255, 0, 0);
-        doc.setFontSize(40);
-        doc.text("CANCELADO", pageWidth / 2, yPosition + 50, {
+      const drawCancelWatermark = () => {
+        if (oficio.status !== "cancelado") return;
+        doc.setTextColor(220, 0, 0);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(48);
+        doc.text("CANCELADO", pageWidth / 2, pageHeight / 2, {
           align: "center",
           angle: 45,
         });
-        doc.setTextColor(0, 0, 0); // Restaurar cor preta
-      }
+        doc.setTextColor(0, 0, 0);
+      };
 
-      // 3. Dados do Ofício (Número e Data)
-      doc.setFont("helvetica", "bold");
-      doc.setFontSize(12);
-      doc.text(`OFÍCIO Nº ${oficio.numero_formatado}`, margin, yPosition);
+      const drawHeader = (isFirstPage: boolean) => {
+        if (logoBase64 && logoBase64.startsWith("data:image")) {
+          doc.addImage(logoBase64, "PNG", marginLeft, 10, 52, 18);
+        }
 
-      doc.setFont("helvetica", "normal");
-      doc.text(
-        `${dataFormatada}`,
-        pageWidth - margin,
-        yPosition,
-        { align: "right" }
-      );
-      yPosition += 13;
+        doc.setTextColor(...ACAERT_GREEN);
+        doc.setFont("helvetica", "bold");
+        doc.setFontSize(12);
+        doc.text("www.acaert.com.br", pageWidth - marginRight, 18, { align: "right" });
 
-      // 4. Metadados (Para/De)
-      doc.setFontSize(11);
-      doc.text(`A: ${oficio.destinatario}`, margin, yPosition);
-      yPosition += 7;
-      doc.text(`De: ${oficio.remetente}`, margin, yPosition);
-      yPosition += 7;
-      doc.text(`Assunto: ${oficio.assunto}`, margin, yPosition);
-      yPosition += 13;
+        if (isFirstPage) {
+          doc.setTextColor(0, 0, 0);
+          doc.setFont("helvetica", "bold");
+          doc.setFontSize(12);
+          doc.text(`Oficio ACAERT n° ${oficio.numero_formatado}`, pageWidth - marginRight, 38, {
+            align: "right",
+          });
 
-      // 5. Corpo do Texto
-      doc.setFont("helvetica", "normal");
-      doc.setFontSize(11);
+          doc.setFont("helvetica", "normal");
+          doc.text(`Florianopolis, ${dataSomenteData}`, pageWidth - marginRight, 45, {
+            align: "right",
+          });
+        }
 
-      const textoDividido = doc.splitTextToSize(oficio.texto_final, contentWidth);
-      doc.text(textoDividido, margin, yPosition);
+        doc.setTextColor(0, 0, 0);
+      };
 
-      // Calcular nova posição Y após o texto
-      yPosition = yPosition + (textoDividido.length * 5);
+      const drawFooter = () => {
+        doc.setTextColor(...ACAERT_GREEN);
+        doc.setFont("helvetica", "normal");
+        doc.setFontSize(9);
 
-      yPosition += 11; // Espaço para assinatura
+        let footerY = pageHeight - 23;
+        for (const line of FOOTER_LINES) {
+          doc.text(line, marginLeft, footerY);
+          footerY += 4;
+        }
 
-      // 6. Assinatura
-      // Verificar se cabe na página, senão adicionar nova página
-      if (yPosition > 250) {
+        doc.setTextColor(0, 0, 0);
+      };
+
+      const addNewPage = () => {
         doc.addPage();
-        yPosition = 40;
-      }
+        currentPage += 1;
+        drawHeader(false);
+        drawFooter();
+        drawCancelWatermark();
+        yPosition = contentTopRegular;
+      };
 
-      doc.line(pageWidth / 2 - 40, yPosition, pageWidth / 2 + 40, yPosition); // Linha assinatura
-      yPosition += 5;
-      doc.text(oficio.remetente.toUpperCase(), pageWidth / 2, yPosition, {
-        align: "center",
-      });
-      yPosition += 5;
-      doc.setFontSize(10);
-      doc.text(instituicaoConfig.nome, pageWidth / 2, yPosition, {
-        align: "center",
-      });
+      const ensureSpace = (lines = 1) => {
+        if (yPosition + lineHeight * lines > contentBottom) {
+          addNewPage();
+        }
+      };
+
+      const drawJustifiedLine = (line: string, y: number, isLastLine: boolean) => {
+        const trimmed = line.trim();
+
+        if (!trimmed) {
+          return;
+        }
+
+        const words = trimmed.split(/\s+/);
+
+        if (isLastLine || words.length < 2) {
+          doc.text(trimmed, marginLeft, y);
+          return;
+        }
+
+        const simpleLine = words.join(" ");
+        const simpleWidth = doc.getTextWidth(simpleLine);
+        const availableExtra = contentWidth - simpleWidth;
+
+        if (availableExtra <= 0) {
+          doc.text(simpleLine, marginLeft, y);
+          return;
+        }
+
+        const spaceWidth = doc.getTextWidth(" ");
+        const extraPerGap = availableExtra / (words.length - 1);
+        let x = marginLeft;
+
+        for (let i = 0; i < words.length; i += 1) {
+          const word = words[i];
+          doc.text(word, x, y);
+          if (i < words.length - 1) {
+            x += doc.getTextWidth(word) + spaceWidth + extraPerGap;
+          }
+        }
+      };
+
+      const drawJustifiedParagraphs = (text: string) => {
+        const paragraphs = text.split(/\n/);
+
+        for (const paragraph of paragraphs) {
+          const cleanParagraph = paragraph.trim();
+
+          if (!cleanParagraph) {
+            ensureSpace(1);
+            yPosition += lineHeight;
+            continue;
+          }
+
+          const lines = doc.splitTextToSize(cleanParagraph, contentWidth) as string[];
+          for (let i = 0; i < lines.length; i += 1) {
+            ensureSpace(1);
+            drawJustifiedLine(lines[i], yPosition, i === lines.length - 1);
+            yPosition += lineHeight;
+          }
+        }
+      };
+
+      drawHeader(true);
+      drawFooter();
+      drawCancelWatermark();
+
+      doc.setFont("helvetica", "normal");
+      doc.setFontSize(fontSize);
+
+      doc.text(`A: ${oficio.destinatario}`, marginLeft, yPosition);
+      yPosition += lineHeight;
+
+      doc.setFont("helvetica", "bold");
+      doc.text(`Assunto: ${oficio.assunto}`, marginLeft, yPosition);
+      yPosition += lineHeight * 1.4;
+
+      doc.setFont("helvetica", "normal");
+      drawJustifiedParagraphs(oficio.texto_final);
 
       doc.save(`Oficio_${oficio.numero}_${oficio.ano}.pdf`);
-
     } catch (error) {
       console.error("Erro ao gerar PDF:", error);
       toast({
@@ -320,34 +384,39 @@ export default function OficioDetalhe() {
   return (
     <Layout>
       <div className="max-w-3xl mx-auto animate-fade-in relative">
-        {/* Voltar */}
-        <Button
-          variant="ghost"
-          onClick={() => navigate("/")}
-          className="mb-4 gap-2"
-        >
+        <Button variant="ghost" onClick={() => navigate("/")} className="mb-4 gap-2">
           <ArrowLeft className="w-4 h-4" />
-          Voltar à listagem
+          Voltar a listagem
         </Button>
 
-        {/* Aviso de Cancelamento */}
         {oficio.status === "cancelado" && (
           <Alert variant="destructive" className="mb-6 border-red-200 bg-red-50 text-red-900">
             <AlertTriangle className="h-4 w-4" />
-            <AlertTitle>Ofício Cancelado</AlertTitle>
+            <AlertTitle>Oficio Cancelado</AlertTitle>
             <AlertDescription>
-              Este ofício foi cancelado e não tem mais validade.
+              Este oficio foi cancelado e nao tem mais validade.
             </AlertDescription>
           </Alert>
         )}
 
-        {/* Header do ofício */}
-        <div className={`card-formal mb-6 ${oficio.status === "cancelado" ? "border-red-200 opacity-90" : ""}`}>
+        <div
+          className={`card-formal mb-6 ${
+            oficio.status === "cancelado" ? "border-red-200 opacity-90" : ""
+          }`}
+        >
           <div className="flex flex-col gap-4 mb-6">
             <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
               <div className="flex items-center gap-4">
-                <div className={`p-3 rounded-lg ${oficio.status === "cancelado" ? "bg-red-100" : "bg-institucional-light"}`}>
-                  <FileText className={`w-6 h-6 ${oficio.status === "cancelado" ? "text-red-600" : "text-primary"}`} />
+                <div
+                  className={`p-3 rounded-lg ${
+                    oficio.status === "cancelado" ? "bg-red-100" : "bg-institucional-light"
+                  }`}
+                >
+                  <FileText
+                    className={`w-6 h-6 ${
+                      oficio.status === "cancelado" ? "text-red-600" : "text-primary"
+                    }`}
+                  />
                 </div>
                 <div>
                   <div className="flex items-center gap-3">
@@ -357,14 +426,18 @@ export default function OficioDetalhe() {
                       className={oficio.status === "ativo" ? "bg-green-600 hover:bg-green-700" : ""}
                     >
                       {oficio.status === "cancelado" ? (
-                        <span className="flex items-center gap-1"><XCircle className="w-3 h-3" /> CANCELADO</span>
+                        <span className="flex items-center gap-1">
+                          <XCircle className="w-3 h-3" /> CANCELADO
+                        </span>
                       ) : (
-                        <span className="flex items-center gap-1"><CheckCircle2 className="w-3 h-3" /> ATIVO</span>
+                        <span className="flex items-center gap-1">
+                          <CheckCircle2 className="w-3 h-3" /> ATIVO
+                        </span>
                       )}
                     </Badge>
                   </div>
                   <div className="mt-1">
-                    <span className="badge-imutavel">Registro imutável</span>
+                    <span className="badge-imutavel">Registro imutavel</span>
                   </div>
                 </div>
               </div>
@@ -392,22 +465,17 @@ export default function OficioDetalhe() {
                   )}
                   {gerandoPDF ? "Gerando..." : "Gerar PDF"}
                 </Button>
-
-
               </div>
             </div>
           </div>
 
-          <h2 className="text-xl font-semibold text-foreground mb-6">
-            {oficio.assunto}
-          </h2>
+          <h2 className="text-xl font-semibold text-foreground mb-6">{oficio.assunto}</h2>
 
-          {/* Metadados */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-lg bg-secondary/50">
             <div className="flex items-start gap-3">
               <User className="w-5 h-5 text-muted-foreground mt-0.5" />
               <div>
-                <p className="text-xs text-muted-foreground">Destinatário</p>
+                <p className="text-xs text-muted-foreground">Destinatario</p>
                 <p className="text-sm font-medium text-foreground">{oficio.destinatario}</p>
               </div>
             </div>
@@ -440,46 +508,42 @@ export default function OficioDetalhe() {
           </div>
         </div>
 
-        {/* Tema (informativo) */}
         <div className="card-formal mb-6">
           <h3 className="text-sm font-medium text-muted-foreground mb-2">
-            Tema (prompt utilizado para geração)
+            Tema (prompt utilizado para geracao)
           </h3>
-          <p className="text-sm text-muted-foreground">
-            {oficio.tema}
-          </p>
+          <p className="text-sm text-muted-foreground">{oficio.tema}</p>
         </div>
 
-        {/* Texto do ofício */}
         <div className={`card-formal ${oficio.status === "cancelado" ? "opacity-75" : ""}`}>
-          <h3 className="text-sm font-medium text-muted-foreground mb-4">
-            Texto do Ofício
-          </h3>
+          <h3 className="text-sm font-medium text-muted-foreground mb-4">Texto do Oficio</h3>
           <div className="prose prose-sm max-w-none text-foreground whitespace-pre-wrap relative">
             {oficio.status === "cancelado" && (
               <div className="absolute inset-0 flex items-center justify-center opacity-10 pointer-events-none select-none overflow-hidden">
-                <span className="text-9xl font-bold text-red-500 transform -rotate-12">CANCELADO</span>
+                <span className="text-9xl font-bold text-red-500 transform -rotate-12">
+                  CANCELADO
+                </span>
               </div>
             )}
             {oficio.texto_final}
           </div>
         </div>
 
-        {/* Botão de Cancelamento Centralizado */}
         {oficio.status === "ativo" && (
           <div className="flex justify-center mt-8">
             <AlertDialog>
               <AlertDialogTrigger asChild>
                 <Button variant="destructive" className="gap-2">
                   <XCircle className="w-4 h-4" />
-                  Cancelar Ofício
+                  Cancelar Oficio
                 </Button>
               </AlertDialogTrigger>
               <AlertDialogContent>
                 <AlertDialogHeader>
-                  <AlertDialogTitle>Cancelar Ofício</AlertDialogTitle>
+                  <AlertDialogTitle>Cancelar Oficio</AlertDialogTitle>
                   <AlertDialogDescription>
-                    Tem certeza que deseja cancelar este ofício? Esta ação é irreversível e tornará o documento inválido.
+                    Tem certeza que deseja cancelar este oficio? Esta acao e irreversivel e tornara
+                    o documento invalido.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -489,7 +553,7 @@ export default function OficioDetalhe() {
                     className="bg-red-600 hover:bg-red-700 focus:ring-red-600"
                     disabled={cancelando}
                   >
-                    {cancelando ? "Cancelando..." : "Sim, cancelar ofício"}
+                    {cancelando ? "Cancelando..." : "Sim, cancelar oficio"}
                   </AlertDialogAction>
                 </AlertDialogFooter>
               </AlertDialogContent>
@@ -500,4 +564,3 @@ export default function OficioDetalhe() {
     </Layout>
   );
 }
-
