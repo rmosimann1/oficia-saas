@@ -59,8 +59,8 @@ const meioEnvioLabels: Record<string, string> = {
 
 const ACAERT_GREEN: [number, number, number] = [4, 94, 44];
 const FOOTER_LINES = [
-  "Avenida Engenheiro Max de Souza, 206",
-  "Max Tower Business Center - 1 Andar",
+  "Avenida Engenheiro Max de Souza, 906",
+  "Max Tower Business Center - 1º andar",
   "Coqueiros - Florianopolis/SC",
   "CEP 88080-000",
 ];
@@ -216,7 +216,7 @@ export default function OficioDetalhe() {
       const lineHeight = fontSize * 1.25 * 0.352778;
       const contentBottom = pageHeight - 34;
       const contentTopRegular = 46;
-      const contentTopFirstPage = 68;
+      const contentTopFirstPage = 62;
 
       let yPosition = contentTopFirstPage;
       let currentPage = 1;
@@ -358,12 +358,13 @@ export default function OficioDetalhe() {
       doc.setFont("helvetica", "normal");
       doc.setFontSize(fontSize);
 
+      doc.setFont("helvetica", "bold");
       doc.text(`A: ${oficio.destinatario}`, marginLeft, yPosition);
-      yPosition += lineHeight;
+      yPosition += lineHeight * 2;
 
       doc.setFont("helvetica", "bold");
       doc.text(`Assunto: ${oficio.assunto}`, marginLeft, yPosition);
-      yPosition += lineHeight * 1.4;
+      yPosition += lineHeight * 2.4;
 
       doc.setFont("helvetica", "normal");
       drawJustifiedParagraphs(oficio.texto_final);
