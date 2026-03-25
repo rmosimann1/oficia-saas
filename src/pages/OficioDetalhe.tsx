@@ -373,9 +373,6 @@ export default function OficioDetalhe() {
       if (oficio.assinatura?.trim()) {
         ensureSpace(2);
         yPosition += lineHeight;
-        doc.setFont("helvetica", "bold");
-        doc.text("Assinatura:", marginLeft, yPosition);
-        yPosition += lineHeight;
         doc.setFont("helvetica", "normal");
         const assinaturaLines = doc.splitTextToSize(oficio.assinatura.trim(), contentWidth) as string[];
         for (const line of assinaturaLines) {
