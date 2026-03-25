@@ -30,6 +30,7 @@ interface FormData {
   assunto: string;
   destinatario: string;
   remetente: string;
+  assinatura: string;
   meioEnvio: MeioEnvio;
   textoFinal: string;
 }
@@ -45,6 +46,7 @@ export function OficioForm() {
     assunto: "",
     destinatario: "",
     remetente: "",
+    assinatura: "",
     meioEnvio: "manual",
     textoFinal: "",
   });
@@ -140,6 +142,7 @@ export function OficioForm() {
         p_tema: formData.tema,
         p_destinatario: formData.destinatario,
         p_remetente: user?.email ?? formData.remetente,
+        p_assinatura: formData.assinatura,
         p_meio_envio: formData.meioEnvio,
         p_texto_final: formData.textoFinal,
         p_assunto: formData.assunto,
@@ -267,6 +270,18 @@ export function OficioForm() {
               value={formData.remetente}
               readOnly
               disabled
+            />
+          </div>
+
+          {/* Assinatura */}
+          <div className="space-y-2">
+            <Label htmlFor="assinatura">Assinatura</Label>
+            <Input
+              id="assinatura"
+              placeholder="Ex: Presidência ACAERT"
+              value={formData.assinatura}
+              onChange={(e) => handleChange("assinatura", e.target.value)}
+              disabled={loadingSubmit}
             />
           </div>
 

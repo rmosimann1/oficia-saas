@@ -40,6 +40,7 @@ interface Oficio {
   numero_formatado: string;
   tema: string;
   assunto: string;
+  assinatura: string;
   destinatario: string;
   remetente: string;
   meio_envio: string;
@@ -369,6 +370,21 @@ export default function OficioDetalhe() {
       doc.setFont("helvetica", "normal");
       drawJustifiedParagraphs(oficio.texto_final);
 
+      if (oficio.assinatura?.trim()) {
+        ensureSpace(2);
+        yPosition += lineHeight;
+        doc.setFont("helvetica", "bold");
+        doc.text("Assinatura:", marginLeft, yPosition);
+        yPosition += lineHeight;
+        doc.setFont("helvetica", "normal");
+        const assinaturaLines = doc.splitTextToSize(oficio.assinatura.trim(), contentWidth) as string[];
+        for (const line of assinaturaLines) {
+          ensureSpace(1);
+          doc.text(line, marginLeft, yPosition);
+          yPosition += lineHeight;
+        }
+      }
+
       doc.save(`Oficio_${oficio.numero}_${oficio.ano}.pdf`);
     } catch (error) {
       console.error("Erro ao gerar PDF:", error);
@@ -528,6 +544,13 @@ export default function OficioDetalhe() {
             )}
             {oficio.texto_final}
           </div>
+        </div>
+
+        <div className="card-formal mt-6">
+          <h3 className="text-sm font-medium text-muted-foreground mb-2">Assinatura</h3>
+          <p className="text-sm text-foreground whitespace-pre-wrap">
+            {oficio.assinatura || "-"}
+          </p>
         </div>
 
         {oficio.status === "ativo" && (

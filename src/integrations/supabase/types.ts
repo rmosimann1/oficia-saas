@@ -44,6 +44,7 @@ export type Database = {
       oficios: {
         Row: {
           ano: number
+          assinatura: string
           assunto: string
           created_by: string | null
           data_criacao: string
@@ -60,6 +61,7 @@ export type Database = {
         }
         Insert: {
           ano?: number
+          assinatura?: string
           assunto?: string
           created_by?: string | null
           data_criacao?: string
@@ -76,6 +78,7 @@ export type Database = {
         }
         Update: {
           ano?: number
+          assinatura?: string
           assunto?: string
           created_by?: string | null
           data_criacao?: string
@@ -149,6 +152,7 @@ export type Database = {
       criar_oficio:
         | {
             Args: {
+              p_assinatura?: string
               p_destinatario: string
               p_documento_url?: string
               p_meio_envio: Database["public"]["Enums"]["meio_envio"]
@@ -166,6 +170,7 @@ export type Database = {
           }
         | {
             Args: {
+              p_assinatura?: string
               p_assunto?: string
               p_destinatario: string
               p_documento_url?: string

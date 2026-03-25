@@ -23,6 +23,7 @@ interface Oficio {
   numero_formatado: string;
   tema: string;
   assunto: string;
+  assinatura: string;
   destinatario: string;
   remetente: string;
   meio_envio: string;
@@ -34,6 +35,7 @@ interface Oficio {
 interface FiltersState {
   assunto: string;
   tema: string;
+  assinatura: string;
   destinatario: string;
   remetente: string;
   numero: string;
@@ -60,6 +62,7 @@ export default function Dashboard() {
   const [filters, setFilters] = useState<FiltersState>({
     assunto: "",
     tema: "",
+    assinatura: "",
     destinatario: "",
     remetente: "",
     numero: "",
@@ -112,6 +115,10 @@ export default function Dashboard() {
 
     if (customFilters.tema) {
       nextQuery = nextQuery.ilike("tema", `%${customFilters.tema}%`);
+    }
+
+    if (customFilters.assinatura) {
+      nextQuery = nextQuery.ilike("assinatura", `%${customFilters.assinatura}%`);
     }
 
     if (customFilters.destinatario) {
@@ -210,6 +217,7 @@ export default function Dashboard() {
     const cleanFilters: FiltersState = {
       assunto: "",
       tema: "",
+      assinatura: "",
       destinatario: "",
       remetente: "",
       numero: "",
@@ -289,6 +297,16 @@ export default function Dashboard() {
                 placeholder="Buscar por tema..."
                 value={filters.tema}
                 onChange={(e) => handleFilterChange("tema", e.target.value)}
+              />
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="assinatura-filter">Assinatura</Label>
+              <Input
+                id="assinatura-filter"
+                placeholder="Buscar assinatura..."
+                value={filters.assinatura}
+                onChange={(e) => handleFilterChange("assinatura", e.target.value)}
               />
             </div>
 
