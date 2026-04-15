@@ -186,7 +186,11 @@ export function OficioForm() {
           </h2>
 
           <p className="text-muted-foreground mb-6">
-            O ofício foi gerado em elaboração e pode ser editado antes da aprovação.
+            O ofício foi gerado{" "}
+            <span className="inline-flex items-center rounded-full border border-amber-300 bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-700">
+              em elaboração
+            </span>{" "}
+            e pode ser editado antes da aprovação.
           </p>
 
           <div className="inline-flex flex-col items-center gap-2 mb-8">
