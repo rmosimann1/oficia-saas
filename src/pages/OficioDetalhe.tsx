@@ -4,9 +4,20 @@ import { supabase } from "@/integrations/supabase/client";
 import { Layout } from "@/components/Layout";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { jsPDF } from "jspdf";
 import { instituicaoConfig } from "@/config/institucional";
 import { useToast } from "@/hooks/use-toast";
+import { useAuth } from "@/contexts/AuthContext";
 import {
   ArrowLeft,
   Download,
@@ -19,6 +30,7 @@ import {
   AlertTriangle,
   XCircle,
   CheckCircle2,
+  Save,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -38,6 +50,7 @@ interface Oficio {
   numero: number;
   ano: number;
   numero_formatado: string;
+  created_by: string | null;
   tema: string;
   assunto: string;
   assinatura: string;
@@ -47,8 +60,10 @@ interface Oficio {
   texto_final: string;
   data_criacao: string;
   documento_url: string | null;
-  status: "ativo" | "cancelado";
+  status: "em_elaboracao" | "aprovado" | "cancelado";
 }
+
+type MeioEnvio = "manual" | "email" | "correios" | "protocolo" | "whatsapp";
 
 const meioEnvioLabels: Record<string, string> = {
   manual: "Entrega Manual",
@@ -70,10 +85,20 @@ export default function OficioDetalhe() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { toast } = useToast();
+  const { user, isAdmin } = useAuth();
   const [oficio, setOficio] = useState<Oficio | null>(null);
   const [loading, setLoading] = useState(true);
   const [gerandoPDF, setGerandoPDF] = useState(false);
   const [cancelando, setCancelando] = useState(false);
+  const [aprovando, setAprovando] = useState(false);
+  const [salvandoEdicao, setSalvandoEdicao] = useState(false);
+  const [editData, setEditData] = useState({
+    tema: "",
+    assunto: "",
+    destinatario: "",
+    meio_envio: "manual" as MeioEnvio,
+    texto_final: "",
+  });
 
   useEffect(() => {
     if (id) {
@@ -90,7 +115,15 @@ export default function OficioDetalhe() {
         .single();
 
       if (error) throw error;
-      setOficio(data as Oficio);
+      const oficioData = data as Oficio;
+      setOficio(oficioData);
+      setEditData({
+        tema: oficioData.tema,
+        assunto: oficioData.assunto,
+        destinatario: oficioData.destinatario,
+        meio_envio: oficioData.meio_envio as MeioEnvio,
+        texto_final: oficioData.texto_final,
+      });
     } catch (error) {
       console.error("Erro ao carregar oficio:", error);
       toast({
@@ -141,6 +174,78 @@ export default function OficioDetalhe() {
     }
   };
 
+  const handleSalvarEdicao = async () => {
+    if (!oficio) return;
+
+    setSalvandoEdicao(true);
+    try {
+      const { error } = await supabase.rpc("atualizar_oficio_em_elaboracao", {
+        p_id: oficio.id,
+        p_tema: editData.tema,
+        p_assunto: editData.assunto,
+        p_destinatario: editData.destinatario,
+        p_meio_envio: editData.meio_envio,
+        p_texto_final: editData.texto_final,
+      });
+
+      if (error) throw error;
+
+      setOficio({
+        ...oficio,
+        tema: editData.tema,
+        assunto: editData.assunto,
+        destinatario: editData.destinatario,
+        meio_envio: editData.meio_envio,
+        texto_final: editData.texto_final,
+      });
+
+      toast({
+        title: "Ofício atualizado",
+        description: "As alterações foram salvas com sucesso.",
+      });
+    } catch (error) {
+      console.error("Erro ao atualizar oficio:", error);
+      toast({
+        variant: "destructive",
+        title: "Erro ao salvar",
+        description: "Não foi possível salvar as alterações.",
+      });
+    } finally {
+      setSalvandoEdicao(false);
+    }
+  };
+
+  const handleAprovarOficio = async () => {
+    if (!oficio) return;
+
+    setAprovando(true);
+    try {
+      const { data, error } = await supabase.rpc("aprovar_oficio", { p_id: oficio.id });
+      if (error) throw error;
+
+      const updated = data?.[0];
+      setOficio({
+        ...oficio,
+        status: "aprovado",
+        data_criacao: updated?.data_criacao ?? oficio.data_criacao,
+      });
+
+      toast({
+        title: "Ofício aprovado",
+        description: "O ofício foi aprovado e não pode mais ser editado.",
+      });
+    } catch (error) {
+      console.error("Erro ao aprovar oficio:", error);
+      toast({
+        variant: "destructive",
+        title: "Erro ao aprovar",
+        description: "Não foi possível aprovar o ofício.",
+      });
+    } finally {
+      setAprovando(false);
+    }
+  };
+
   if (loading) {
     return (
       <Layout>
@@ -183,6 +288,31 @@ export default function OficioDetalhe() {
     year: "numeric",
     timeZone: "America/Sao_Paulo",
   }).format(date);
+
+  const podeEditarEmElaboracao =
+    oficio.status === "em_elaboracao" && (isAdmin || oficio.created_by === user?.id);
+
+  const statusBadgeProps =
+    oficio.status === "cancelado"
+      ? {
+          variant: "destructive" as const,
+          className: "",
+          icon: <XCircle className="w-3 h-3" />,
+          label: "CANCELADO",
+        }
+      : oficio.status === "em_elaboracao"
+        ? {
+            variant: "outline" as const,
+            className: "border-amber-300 text-amber-700 bg-amber-100",
+            icon: <AlertTriangle className="w-3 h-3" />,
+            label: "EM ELABORAÇÃO",
+          }
+        : {
+            variant: "default" as const,
+            className: "bg-green-600 hover:bg-green-700",
+            icon: <CheckCircle2 className="w-3 h-3" />,
+            label: "APROVADO",
+          };
 
   const handleGerarPDF = async () => {
     if (!oficio) return;
@@ -436,18 +566,12 @@ export default function OficioDetalhe() {
                   <div className="flex items-center gap-3">
                     <span className="numero-oficio-lg">{oficio.numero_formatado}</span>
                     <Badge
-                      variant={oficio.status === "cancelado" ? "destructive" : "default"}
-                      className={oficio.status === "ativo" ? "bg-green-600 hover:bg-green-700" : ""}
+                      variant={statusBadgeProps.variant}
+                      className={statusBadgeProps.className}
                     >
-                      {oficio.status === "cancelado" ? (
-                        <span className="flex items-center gap-1">
-                          <XCircle className="w-3 h-3" /> CANCELADO
-                        </span>
-                      ) : (
-                        <span className="flex items-center gap-1">
-                          <CheckCircle2 className="w-3 h-3" /> ATIVO
-                        </span>
-                      )}
+                      <span className="flex items-center gap-1">
+                        {statusBadgeProps.icon} {statusBadgeProps.label}
+                      </span>
                     </Badge>
                   </div>
                   <div className="mt-1">
@@ -457,6 +581,17 @@ export default function OficioDetalhe() {
               </div>
 
               <div className="flex gap-2 flex-wrap">
+                {oficio.status === "em_elaboracao" && podeEditarEmElaboracao && (
+                  <Button
+                    className="gap-2 bg-amber-600 hover:bg-amber-700"
+                    onClick={handleAprovarOficio}
+                    disabled={aprovando}
+                  >
+                    {aprovando ? <Loader2 className="w-4 h-4 animate-spin" /> : <CheckCircle2 className="w-4 h-4" />}
+                    {aprovando ? "Aprovando..." : "Aprovar Ofício"}
+                  </Button>
+                )}
+
                 {oficio.documento_url && (
                   <a href={oficio.documento_url} target="_blank" rel="noopener noreferrer">
                     <Button className="btn-institucional gap-2">
@@ -483,14 +618,34 @@ export default function OficioDetalhe() {
             </div>
           </div>
 
-          <h2 className="text-xl font-semibold text-foreground mb-6">{oficio.assunto}</h2>
+          <div className="mb-6">
+            {podeEditarEmElaboracao ? (
+              <div className="space-y-2">
+                <Label htmlFor="assunto-edicao">Assunto</Label>
+                <Input
+                  id="assunto-edicao"
+                  value={editData.assunto}
+                  onChange={(e) => setEditData((prev) => ({ ...prev, assunto: e.target.value }))}
+                />
+              </div>
+            ) : (
+              <h2 className="text-xl font-semibold text-foreground">{oficio.assunto}</h2>
+            )}
+          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 p-4 rounded-lg bg-secondary/50">
             <div className="flex items-start gap-3">
               <User className="w-5 h-5 text-muted-foreground mt-0.5" />
               <div>
                 <p className="text-xs text-muted-foreground">Destinatario</p>
-                <p className="text-sm font-medium text-foreground">{oficio.destinatario}</p>
+                {podeEditarEmElaboracao ? (
+                  <Input
+                    value={editData.destinatario}
+                    onChange={(e) => setEditData((prev) => ({ ...prev, destinatario: e.target.value }))}
+                  />
+                ) : (
+                  <p className="text-sm font-medium text-foreground">{oficio.destinatario}</p>
+                )}
               </div>
             </div>
 
@@ -506,9 +661,29 @@ export default function OficioDetalhe() {
               <Send className="w-5 h-5 text-muted-foreground mt-0.5" />
               <div>
                 <p className="text-xs text-muted-foreground">Meio de Envio</p>
-                <p className="text-sm font-medium text-foreground">
-                  {meioEnvioLabels[oficio.meio_envio] || oficio.meio_envio}
-                </p>
+                {podeEditarEmElaboracao ? (
+                  <Select
+                    value={editData.meio_envio}
+                    onValueChange={(value) =>
+                      setEditData((prev) => ({ ...prev, meio_envio: value as MeioEnvio }))
+                    }
+                  >
+                    <SelectTrigger className="w-[220px]">
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="manual">Manual</SelectItem>
+                      <SelectItem value="email">E-mail</SelectItem>
+                      <SelectItem value="correios">Correios</SelectItem>
+                      <SelectItem value="protocolo">Portal</SelectItem>
+                      <SelectItem value="whatsapp">WhatsApp</SelectItem>
+                    </SelectContent>
+                  </Select>
+                ) : (
+                  <p className="text-sm font-medium text-foreground">
+                    {meioEnvioLabels[oficio.meio_envio] || oficio.meio_envio}
+                  </p>
+                )}
               </div>
             </div>
 
@@ -526,22 +701,51 @@ export default function OficioDetalhe() {
           <h3 className="text-sm font-medium text-muted-foreground mb-2">
             Tema (prompt utilizado para geracao)
           </h3>
-          <p className="text-sm text-muted-foreground">{oficio.tema}</p>
+          {podeEditarEmElaboracao ? (
+            <Input
+              value={editData.tema}
+              onChange={(e) => setEditData((prev) => ({ ...prev, tema: e.target.value }))}
+            />
+          ) : (
+            <p className="text-sm text-muted-foreground">{oficio.tema}</p>
+          )}
         </div>
 
         <div className={`card-formal ${oficio.status === "cancelado" ? "opacity-75" : ""}`}>
           <h3 className="text-sm font-medium text-muted-foreground mb-4">Texto do Oficio</h3>
-          <div className="prose prose-sm max-w-none text-foreground whitespace-pre-wrap relative">
-            {oficio.status === "cancelado" && (
-              <div className="absolute inset-0 flex items-center justify-center opacity-10 pointer-events-none select-none overflow-hidden">
-                <span className="text-9xl font-bold text-red-500 transform -rotate-12">
-                  CANCELADO
-                </span>
-              </div>
-            )}
-            {oficio.texto_final}
-          </div>
+          {podeEditarEmElaboracao ? (
+            <Textarea
+              rows={10}
+              value={editData.texto_final}
+              onChange={(e) => setEditData((prev) => ({ ...prev, texto_final: e.target.value }))}
+              className="resize-y"
+            />
+          ) : (
+            <div className="prose prose-sm max-w-none text-foreground whitespace-pre-wrap relative">
+              {oficio.status === "cancelado" && (
+                <div className="absolute inset-0 flex items-center justify-center opacity-10 pointer-events-none select-none overflow-hidden">
+                  <span className="text-9xl font-bold text-red-500 transform -rotate-12">
+                    CANCELADO
+                  </span>
+                </div>
+              )}
+              {oficio.texto_final}
+            </div>
+          )}
         </div>
+
+        {podeEditarEmElaboracao && (
+          <div className="mt-4 flex justify-end">
+            <Button className="gap-2" onClick={handleSalvarEdicao} disabled={salvandoEdicao}>
+              {salvandoEdicao ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Save className="w-4 h-4" />
+              )}
+              {salvandoEdicao ? "Salvando..." : "Salvar alterações"}
+            </Button>
+          </div>
+        )}
 
         <div className="card-formal mt-6">
           <h3 className="text-sm font-medium text-muted-foreground mb-2">Assinatura</h3>
@@ -550,7 +754,7 @@ export default function OficioDetalhe() {
           </p>
         </div>
 
-        {oficio.status === "ativo" && (
+        {oficio.status !== "cancelado" && (
           <div className="flex justify-center mt-8">
             <AlertDialog>
               <AlertDialogTrigger asChild>

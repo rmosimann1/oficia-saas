@@ -1,5 +1,3 @@
-import { format } from "date-fns";
-import { ptBR } from "date-fns/locale";
 import { FileText, Download, User, Calendar, Send } from "lucide-react";
 import { Link } from "react-router-dom";
 import { Button } from "@/components/ui/button";
@@ -16,7 +14,7 @@ interface OficioCardProps {
   meioEnvio: string;
   dataCriacao: string;
   documentoUrl?: string | null;
-  status: "ativo" | "cancelado";
+  status: "em_elaboracao" | "aprovado" | "cancelado";
 }
 
 const meioEnvioLabels: Record<string, string> = {
@@ -38,6 +36,13 @@ export function OficioCard({
   documentoUrl,
   status,
 }: OficioCardProps) {
+  const statusInfo =
+    status === "cancelado"
+      ? { label: "Cancelado", badgeClass: "border-red-200 text-red-600 bg-red-50" }
+      : status === "em_elaboracao"
+        ? { label: "Em elaboração", badgeClass: "border-amber-300 text-amber-700 bg-amber-100" }
+        : { label: "Aprovado", badgeClass: "border-green-200 text-green-700 bg-green-50" };
+
   // Garantir que a data seja exibida em UTC-3
   // A dataCriacao é esperada em UTC. Para exibi-la em UTC-3,
   // criamos um objeto Date e o formatamos. Se o ambiente do navegador
@@ -69,11 +74,9 @@ export function OficioCard({
           <div>
             <span className="numero-oficio">{numeroFormatado}</span>
           </div>
-          {status === 'cancelado' && (
-            <Badge variant="outline" className="text-[10px] px-2 py-0 h-5 border-red-200 text-red-600 bg-red-50 ml-1 font-normal">
-              Cancelado
-            </Badge>
-          )}
+          <Badge variant="outline" className={`text-[10px] px-2 py-0 h-5 ml-1 font-normal ${statusInfo.badgeClass}`}>
+            {statusInfo.label}
+          </Badge>
         </div>
         {documentoUrl && (
           <a href={documentoUrl} target="_blank" rel="noopener noreferrer">

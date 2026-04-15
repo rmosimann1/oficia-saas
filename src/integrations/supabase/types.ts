@@ -46,8 +46,10 @@ export type Database = {
           ano: number
           assinatura: string
           assunto: string
+          data_aprovacao: string | null
           created_by: string | null
           data_criacao: string
+          data_geracao: string
           destinatario: string
           documento_url: string | null
           id: string
@@ -63,8 +65,10 @@ export type Database = {
           ano?: number
           assinatura?: string
           assunto?: string
+          data_aprovacao?: string | null
           created_by?: string | null
           data_criacao?: string
+          data_geracao?: string
           destinatario: string
           documento_url?: string | null
           id?: string
@@ -80,8 +84,10 @@ export type Database = {
           ano?: number
           assinatura?: string
           assunto?: string
+          data_aprovacao?: string | null
           created_by?: string | null
           data_criacao?: string
+          data_geracao?: string
           destinatario?: string
           documento_url?: string | null
           id?: string
@@ -142,6 +148,28 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      aprovar_oficio: {
+        Args: { p_id: string }
+        Returns: {
+          data_criacao: string
+          id: string
+          status: string
+        }[]
+      }
+      atualizar_oficio_em_elaboracao: {
+        Args: {
+          p_assunto: string
+          p_destinatario: string
+          p_id: string
+          p_meio_envio: Database["public"]["Enums"]["meio_envio"]
+          p_tema: string
+          p_texto_final: string
+        }
+        Returns: {
+          id: string
+          status: string
+        }[]
+      }
       cancelar_oficio: {
         Args: { p_id: string }
         Returns: {

@@ -29,7 +29,7 @@ interface Oficio {
   meio_envio: string;
   data_criacao: string;
   documento_url: string | null;
-  status: "ativo" | "cancelado";
+  status: "em_elaboracao" | "aprovado" | "cancelado";
 }
 
 interface FiltersState {

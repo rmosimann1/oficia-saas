@@ -157,8 +157,8 @@ export function OficioForm() {
       });
 
       toast({
-        title: "Ofício registrado com sucesso",
-        description: `Número atribuído: ${oficio.numero_formatado}`,
+        title: "Ofício gerado com sucesso",
+        description: `Número atribuído: ${oficio.numero_formatado}. Status inicial: Em elaboração.`,
       });
     } catch (error: any) {
       console.error("Erro ao criar ofício:", error);
@@ -182,11 +182,11 @@ export function OficioForm() {
           </div>
 
           <h2 className="text-2xl font-semibold text-foreground mb-2">
-            Ofício Registrado com Sucesso
+            Ofício Gerado com Sucesso
           </h2>
 
           <p className="text-muted-foreground mb-6">
-            O registro foi criado e a numeração foi atribuída automaticamente.
+            O ofício foi gerado em elaboração e pode ser editado antes da aprovação.
           </p>
 
           <div className="inline-flex flex-col items-center gap-2 mb-8">
@@ -213,7 +213,7 @@ export function OficioForm() {
       <div className="mb-6">
         <h2 className="text-xl font-semibold text-foreground">Novo Ofício</h2>
         <p className="text-muted-foreground text-sm mt-1">
-          Preencha os dados abaixo. A numeração será atribuída automaticamente ao finalizar.
+          Preencha os dados abaixo. A numeração será atribuída automaticamente ao gerar o ofício.
         </p>
       </div>
 
@@ -341,7 +341,7 @@ export function OficioForm() {
               className="resize-none"
             />
             <p className="text-xs text-muted-foreground">
-              Revise o texto antes de finalizar. Após o registro, não será possível editar.
+              Revise o texto antes de gerar. Em elaboração ainda será possível ajustar antes da aprovação.
             </p>
           </div>
 
@@ -351,8 +351,8 @@ export function OficioForm() {
             <div className="text-sm">
               <p className="font-medium text-foreground">Atenção: ação irreversível</p>
               <p className="text-muted-foreground mt-1">
-                Ao finalizar, o sistema criará um registro definitivo com numeração
-                sequencial automática. Este registro não poderá ser alterado ou excluído.
+                Ao gerar, o sistema atribui numeração sequencial imutável e cria o ofício em
+                elaboração para revisão antes da aprovação final.
               </p>
             </div>
           </div>
@@ -367,12 +367,12 @@ export function OficioForm() {
             {loadingSubmit ? (
               <>
                 <Loader2 className="w-5 h-5 animate-spin" />
-                Registrando ofício e atribuindo numeração...
+                Gerando ofício e atribuindo numeração...
               </>
             ) : (
               <>
                 <FileCheck className="w-5 h-5" />
-                Finalizar Ofício
+                Gerar Ofício
               </>
             )}
           </Button>
