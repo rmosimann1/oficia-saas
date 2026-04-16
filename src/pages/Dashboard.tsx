@@ -1,14 +1,33 @@
 import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Layout } from "@/components/Layout";
-import { OficioCard } from "@/components/OficioCard";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-
-import { Link } from "react-router-dom";
-import { PlusCircle, Loader2, Inbox, Search, X, Filter } from "lucide-react";
+import { Link, useNavigate } from "react-router-dom";
+import { useAuth } from "@/contexts/AuthContext";
+import { duplicarOficio } from "@/lib/oficio-duplication";
+import {
+  PlusCircle,
+  Loader2,
+  Inbox,
+  Search,
+  X,
+  Filter,
+  Eye,
+  Copy,
+  Circle,
+} from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
 import {
   Select,
   SelectContent,
@@ -52,13 +71,17 @@ type NumeroFilterParseResult =
 
 const ITEMS_PER_PAGE = 10;
 const MAX_VISIBLE_PAGES = 10;
+const TIPO_OFICIO_PADRAO = "Inst.";
 
 export default function Dashboard() {
   const [oficios, setOficios] = useState<Oficio[]>([]);
   const [loading, setLoading] = useState(true);
+  const [duplicandoId, setDuplicandoId] = useState<string | null>(null);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCount, setTotalCount] = useState(0);
   const { toast } = useToast();
+  const { user } = useAuth();
+  const navigate = useNavigate();
 
   const [filters, setFilters] = useState<FiltersState>({
     assunto: "",
@@ -238,6 +261,69 @@ export default function Dashboard() {
   const handlePageChange = (page: number) => {
     if (loading || page === currentPage) return;
     fetchOficios(filters, page);
+  };
+
+  const formatarDataLinha = (dataISO: string) =>
+    new Intl.DateTimeFormat("pt-BR", {
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      timeZone: "America/Sao_Paulo",
+    }).format(new Date(dataISO));
+
+  const getStatusProps = (status: Oficio["status"]) => {
+    if (status === "cancelado") {
+      return {
+        label: "Cancelado",
+        className: "border-red-300 text-red-700 bg-red-100",
+      };
+    }
+
+    if (status === "em_elaboracao") {
+      return {
+        label: "Em elaboração",
+        className: "border-amber-300 text-amber-700 bg-amber-100",
+      };
+    }
+
+    return {
+      label: "Aprovado",
+      className: "border-green-300 text-green-700 bg-green-100",
+    };
+  };
+
+  const handleDuplicarOficio = async (oficio: Oficio) => {
+    setDuplicandoId(oficio.id);
+    try {
+      const novoOficio = await duplicarOficio({
+        oficio: {
+          tema: oficio.tema,
+          assunto: oficio.assunto,
+          assinatura: oficio.assinatura,
+          destinatario: oficio.destinatario,
+          remetente: oficio.remetente,
+          meio_envio: oficio.meio_envio,
+          texto_final: oficio.texto_final,
+        },
+        emailUsuarioAtual: user?.email ?? null,
+      });
+
+      toast({
+        title: "Ofício duplicado",
+        description: `Novo registro criado: ${novoOficio.numero_formatado}.`,
+      });
+
+      navigate(`/oficio/${novoOficio.id}`);
+    } catch (error) {
+      console.error("Erro ao duplicar ofício:", error);
+      toast({
+        variant: "destructive",
+        title: "Erro ao duplicar",
+        description: "Não foi possível duplicar o ofício. Tente novamente.",
+      });
+    } finally {
+      setDuplicandoId(null);
+    }
   };
 
   const totalPages = Math.max(1, Math.ceil(totalCount / ITEMS_PER_PAGE));
@@ -424,51 +510,132 @@ export default function Dashboard() {
           </div>
         ) : (
           <>
-            <div className="grid gap-4 md:grid-cols-2">
-              {oficios.map((oficio) => (
-                <OficioCard
-                  key={oficio.id}
-                  id={oficio.id}
-                  numeroFormatado={oficio.numero_formatado}
-                  tema={oficio.tema}
-                  assunto={oficio.assunto}
-                  textoFinal={oficio.texto_final}
-                  assinatura={oficio.assinatura}
-                  destinatario={oficio.destinatario}
-                  remetente={oficio.remetente}
-                  meioEnvio={oficio.meio_envio}
-                  dataCriacao={oficio.data_criacao}
-                  documentoUrl={oficio.documento_url}
-                  status={oficio.status}
-                />
-              ))}
+            <div className="card-formal p-0 overflow-hidden">
+              <div className="overflow-x-auto">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead className="min-w-[96px]">Ações</TableHead>
+                      <TableHead className="min-w-[100px]">Número</TableHead>
+                      <TableHead className="min-w-[108px]">Data</TableHead>
+                      <TableHead className="min-w-[220px]">Assunto</TableHead>
+                      <TableHead className="min-w-[170px]">Destinatário</TableHead>
+                      <TableHead className="min-w-[170px]">Remetente</TableHead>
+                      <TableHead className="min-w-[70px]">Tipo</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {oficios.map((oficio) => {
+                      const statusProps = getStatusProps(oficio.status);
+                      const isDuplicando = duplicandoId === oficio.id;
+
+                      return (
+                        <TableRow key={oficio.id}>
+                          <TableCell>
+                            <div className="flex gap-1">
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Link to={`/oficio/${oficio.id}`}>
+                                    <Button variant="ghost" size="icon" aria-label="Detalhes">
+                                      <Eye className="w-4 h-4" />
+                                    </Button>
+                                  </Link>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Detalhes</p>
+                                </TooltipContent>
+                              </Tooltip>
+
+                              <Tooltip>
+                                <TooltipTrigger asChild>
+                                  <Button
+                                    variant="ghost"
+                                    size="icon"
+                                    aria-label="Duplicar"
+                                    onClick={() => handleDuplicarOficio(oficio)}
+                                    disabled={isDuplicando}
+                                  >
+                                    {isDuplicando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Copy className="w-4 h-4" />}
+                                  </Button>
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                  <p>Duplicar</p>
+                                </TooltipContent>
+                              </Tooltip>
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            <span
+                              className={`inline-flex items-center justify-center rounded-md border px-2 py-1 text-sm font-semibold leading-none min-w-[76px] ${statusProps.className}`}
+                            >
+                              {oficio.numero_formatado}
+                            </span>
+                          </TableCell>
+                          <TableCell>{formatarDataLinha(oficio.data_criacao)}</TableCell>
+                          <TableCell className="max-w-[280px] truncate">{oficio.assunto}</TableCell>
+                          <TableCell className="max-w-[220px] truncate">{oficio.destinatario}</TableCell>
+                          <TableCell className="max-w-[220px] truncate">{oficio.remetente}</TableCell>
+                          <TableCell>{TIPO_OFICIO_PADRAO}</TableCell>
+                        </TableRow>
+                      );
+                    })}
+                  </TableBody>
+                </Table>
+              </div>
+            </div>
+
+            <div className="mt-3 flex flex-wrap items-center gap-4 text-xs text-muted-foreground">
+              <span className="font-medium text-foreground">Legenda:</span>
+              <span className="inline-flex items-center gap-1.5">
+                <Circle className="w-3 h-3 fill-amber-500 text-amber-500" />
+                Em elaboração
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Circle className="w-3 h-3 fill-green-600 text-green-600" />
+                Aprovado
+              </span>
+              <span className="inline-flex items-center gap-1.5">
+                <Circle className="w-3 h-3 fill-red-600 text-red-600" />
+                Cancelado
+              </span>
             </div>
 
             {totalPages > 1 && (
-              <div className="flex items-center justify-center gap-2 mt-8 flex-wrap">
-                {visiblePages.map((page) => (
-                  <Button
-                    key={page}
-                    variant={page === currentPage ? "default" : "ghost"}
-                    size="sm"
-                    onClick={() => handlePageChange(page)}
-                    className="h-8 min-w-8 px-2"
-                  >
-                    {page}
-                  </Button>
-                ))}
+              <div className="mt-4">
+                <div className="flex items-center justify-center gap-2 flex-wrap">
+                  {visiblePages.map((page) => (
+                    <Button
+                      key={page}
+                      variant={page === currentPage ? "default" : "ghost"}
+                      size="sm"
+                      onClick={() => handlePageChange(page)}
+                      className="h-8 min-w-8 px-2"
+                    >
+                      {page}
+                    </Button>
+                  ))}
 
-                {currentBlockEnd < totalPages && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => handlePageChange(currentBlockEnd + 1)}
-                    className="h-8 px-3"
-                  >
-                    Mais
-                  </Button>
-                )}
+                  {currentBlockEnd < totalPages && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handlePageChange(currentBlockEnd + 1)}
+                      className="h-8 px-3"
+                    >
+                      Mais
+                    </Button>
+                  )}
+                </div>
+                <p className="text-sm text-muted-foreground mt-2 text-center">
+                  {`${startIndex}-${endIndex} de ${totalCount} ofício${totalCount > 1 ? "s" : ""} registrado${totalCount > 1 ? "s" : ""}`}
+                </p>
               </div>
+            )}
+
+            {totalPages <= 1 && (
+              <p className="text-sm text-muted-foreground mt-4 text-center">
+                {`${startIndex}-${endIndex} de ${totalCount} ofício${totalCount > 1 ? "s" : ""} registrado${totalCount > 1 ? "s" : ""}`}
+              </p>
             )}
           </>
         )}
