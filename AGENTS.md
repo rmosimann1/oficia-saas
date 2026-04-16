@@ -57,7 +57,7 @@ Guia operacional para agentes e ferramentas de IA (Codex, Lovable, Antigravity) 
 - `ProtectedRoute` redireciona para `/update-password` enquanto isso não for resolvido.
 
 3. Listagem e filtro de ofícios
-- `Dashboard` consulta tabela `oficios` e aplica filtros por assunto/tema/número/período/meio/destinatário/remetente.
+- `Dashboard` consulta tabela `oficios` e aplica filtros por assunto/tema/assinatura/número/período/meio/destinatário/remetente.
 - Filtro por número suporta lista (`7,12,15`) e intervalo (`1-20`).
 
 4. Criação de ofício
@@ -417,3 +417,50 @@ Via SQL Editor (suporte/manual):
 - Usuario admin pode cancelar qualquer oficio da organizacao atual.
 - Nenhum papel de aplicacao (admin/user) deve ultrapassar o isolamento entre organizacoes definido por RLS.
 
+## Atualizações recentes (abril/2026)
+
+### Fluxo de status de ofício (Etapa 1)
+
+- Migration aplicada: `supabase/migrations/20260415110000_status_workflow_em_elaboracao_aprovado.sql`.
+- Status ativos no domínio de ofícios:
+- `em_elaboracao`
+- `aprovado`
+- `cancelado`
+- Regra de negócio:
+- Ao gerar ofício, ele recebe numeração sequencial/imutável e entra em `em_elaboracao`.
+- Em `em_elaboracao`, pode ser editado pelo criador e por admin, com campos específicos de edição.
+- Ao aprovar, passa para `aprovado`, torna-se não editável e a data considerada passa a ser a data/hora da aprovação.
+- Ofícios em `em_elaboracao` e `aprovado` podem ser cancelados conforme regra de papel.
+- Não há exclusão de ofício.
+
+### Ajustes de UI e mensagens do novo fluxo
+
+- Botão na criação alterado de "Finalizar Ofício" para "Gerar Ofício".
+- Tela de detalhes passa a refletir `em_elaboracao` no cabeçalho e expõe ação de aprovar quando aplicável.
+- Listagens sinalizam status com cores:
+- amarelo para `em_elaboracao`
+- verde para `aprovado`
+- vermelho para `cancelado`
+- Texto de sucesso pós-geração recebeu destaque visual para "em elaboração" no mesmo padrão de badge amarelo da listagem.
+
+### Pré-visualização de PDF antes da geração (Etapa 2)
+
+- Implementado em `src/components/OficioForm.tsx`.
+- Na tela `/novo`, ao lado de "Sugestão IA", existe botão "Visualizar PDF".
+- A prévia renderiza o PDF em memória e exibe em modal (sem download obrigatório), preservando layout equivalente ao PDF final.
+- Como o ofício ainda não foi gerado, a identificação no cabeçalho da prévia usa marcador de prévia (sem consumir numeração oficial).
+
+### Ajustes ACAERT já incorporados no PDF
+
+- Cabeçalho e rodapé em todas as páginas conforme padrão ACAERT.
+- Remetente não é exibido no PDF.
+- Linha de assunto em negrito, texto justificado, Arial 12, espaçamento 1,25.
+- Data sem hora no PDF.
+- Endereço do rodapé corrigido para número `906` e grafia `1º andar`.
+- Campo "Assinatura" incluído no fluxo; no PDF exibe apenas o conteúdo (sem rótulo fixo e sem saudação inserida automaticamente).
+
+### Mudanças de domínio recentes no formulário
+
+- "Meio de Envio":
+- "Protocolo" renomeado para "Portal".
+- Adicionada opção "Whatsapp".
