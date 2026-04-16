@@ -60,6 +60,7 @@ interface FiltersState {
   remetente: string;
   numero: string;
   meioEnvio: string;
+  status: "todos" | "em_elaboracao" | "aprovado" | "cancelado";
   dataInicio: string;
   dataFim: string;
 }
@@ -91,6 +92,7 @@ export default function Dashboard() {
     remetente: "",
     numero: "",
     meioEnvio: "todos",
+    status: "todos",
     dataInicio: "",
     dataFim: "",
   });
@@ -163,6 +165,10 @@ export default function Dashboard() {
 
     if (customFilters.meioEnvio && customFilters.meioEnvio !== "todos") {
       nextQuery = nextQuery.eq("meio_envio", customFilters.meioEnvio as "manual" | "email" | "correios" | "protocolo" | "whatsapp");
+    }
+
+    if (customFilters.status && customFilters.status !== "todos") {
+      nextQuery = nextQuery.eq("status", customFilters.status);
     }
 
     if (customFilters.dataInicio) {
@@ -246,6 +252,7 @@ export default function Dashboard() {
       remetente: "",
       numero: "",
       meioEnvio: "todos",
+      status: "todos",
       dataInicio: "",
       dataFim: "",
     };
@@ -465,6 +472,30 @@ export default function Dashboard() {
                   className="w-full"
                 />
               </div>
+            </div>
+
+            <div className="space-y-2">
+              <Label htmlFor="status-filter">Status</Label>
+              <Select
+                value={filters.status}
+                onValueChange={(value) => handleFilterChange("status", value)}
+              >
+                <SelectTrigger id="status-filter">
+                  <SelectValue placeholder="Selecione" />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="todos">Todos</SelectItem>
+                  <SelectItem value="em_elaboracao">
+                    <span className="text-amber-700">Em elaboração</span>
+                  </SelectItem>
+                  <SelectItem value="aprovado">
+                    <span className="text-green-700">Aprovado</span>
+                  </SelectItem>
+                  <SelectItem value="cancelado">
+                    <span className="text-red-700">Cancelado</span>
+                  </SelectItem>
+                </SelectContent>
+              </Select>
             </div>
           </div>
 
