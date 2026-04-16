@@ -23,10 +23,11 @@ interface Oficio {
   numero_formatado: string;
   tema: string;
   assunto: string;
+  texto_final: string;
   assinatura: string;
   destinatario: string;
   remetente: string;
-  meio_envio: string;
+  meio_envio: "manual" | "email" | "correios" | "protocolo" | "whatsapp";
   data_criacao: string;
   documento_url: string | null;
   status: "em_elaboracao" | "aprovado" | "cancelado";
@@ -429,7 +430,10 @@ export default function Dashboard() {
                   key={oficio.id}
                   id={oficio.id}
                   numeroFormatado={oficio.numero_formatado}
+                  tema={oficio.tema}
                   assunto={oficio.assunto}
+                  textoFinal={oficio.texto_final}
+                  assinatura={oficio.assinatura}
                   destinatario={oficio.destinatario}
                   remetente={oficio.remetente}
                   meioEnvio={oficio.meio_envio}

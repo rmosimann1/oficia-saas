@@ -158,6 +158,7 @@ export type Database = {
       }
       atualizar_oficio_em_elaboracao: {
         Args: {
+          p_assinatura?: string
           p_assunto: string
           p_destinatario: string
           p_id: string

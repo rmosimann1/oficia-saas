@@ -31,6 +31,7 @@ import {
   XCircle,
   CheckCircle2,
   Save,
+  Copy,
 } from "lucide-react";
 import {
   AlertDialog,
@@ -44,6 +45,8 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { duplicarOficio } from "@/lib/oficio-duplication";
 
 interface Oficio {
   id: string;
@@ -91,11 +94,13 @@ export default function OficioDetalhe() {
   const [gerandoPDF, setGerandoPDF] = useState(false);
   const [cancelando, setCancelando] = useState(false);
   const [aprovando, setAprovando] = useState(false);
+  const [duplicando, setDuplicando] = useState(false);
   const [salvandoEdicao, setSalvandoEdicao] = useState(false);
   const [editData, setEditData] = useState({
     tema: "",
     assunto: "",
     destinatario: "",
+    assinatura: "",
     meio_envio: "manual" as MeioEnvio,
     texto_final: "",
   });
@@ -121,6 +126,7 @@ export default function OficioDetalhe() {
         tema: oficioData.tema,
         assunto: oficioData.assunto,
         destinatario: oficioData.destinatario,
+        assinatura: oficioData.assinatura,
         meio_envio: oficioData.meio_envio as MeioEnvio,
         texto_final: oficioData.texto_final,
       });
@@ -184,6 +190,7 @@ export default function OficioDetalhe() {
         p_tema: editData.tema,
         p_assunto: editData.assunto,
         p_destinatario: editData.destinatario,
+        p_assinatura: editData.assinatura,
         p_meio_envio: editData.meio_envio,
         p_texto_final: editData.texto_final,
       });
@@ -195,6 +202,7 @@ export default function OficioDetalhe() {
         tema: editData.tema,
         assunto: editData.assunto,
         destinatario: editData.destinatario,
+        assinatura: editData.assinatura,
         meio_envio: editData.meio_envio,
         texto_final: editData.texto_final,
       });
@@ -243,6 +251,42 @@ export default function OficioDetalhe() {
       });
     } finally {
       setAprovando(false);
+    }
+  };
+
+  const handleDuplicarOficio = async () => {
+    if (!oficio) return;
+
+    setDuplicando(true);
+    try {
+      const novoOficio = await duplicarOficio({
+        oficio: {
+          tema: oficio.tema,
+          assunto: oficio.assunto,
+          assinatura: oficio.assinatura,
+          destinatario: oficio.destinatario,
+          remetente: oficio.remetente,
+          meio_envio: oficio.meio_envio as MeioEnvio,
+          texto_final: oficio.texto_final,
+        },
+        emailUsuarioAtual: user?.email ?? null,
+      });
+
+      toast({
+        title: "Ofício duplicado",
+        description: `Novo registro criado: ${novoOficio.numero_formatado}.`,
+      });
+
+      navigate(`/oficio/${novoOficio.id}`);
+    } catch (error) {
+      console.error("Erro ao duplicar ofício:", error);
+      toast({
+        variant: "destructive",
+        title: "Erro ao duplicar",
+        description: "Não foi possível duplicar o ofício. Tente novamente.",
+      });
+    } finally {
+      setDuplicando(false);
     }
   };
 
@@ -592,6 +636,25 @@ export default function OficioDetalhe() {
                   </Button>
                 )}
 
+                {oficio.status === "aprovado" && (
+                  <Tooltip>
+                    <TooltipTrigger asChild>
+                      <Button
+                        variant="outline"
+                        size="icon"
+                        onClick={handleDuplicarOficio}
+                        disabled={duplicando}
+                        aria-label="Duplicar"
+                      >
+                        {duplicando ? <Loader2 className="w-4 h-4 animate-spin" /> : <Copy className="w-4 h-4" />}
+                      </Button>
+                    </TooltipTrigger>
+                    <TooltipContent>
+                      <p>Duplicar</p>
+                    </TooltipContent>
+                  </Tooltip>
+                )}
+
                 {oficio.documento_url && (
                   <a href={oficio.documento_url} target="_blank" rel="noopener noreferrer">
                     <Button className="btn-institucional gap-2">
@@ -699,7 +762,7 @@ export default function OficioDetalhe() {
 
         <div className="card-formal mb-6">
           <h3 className="text-sm font-medium text-muted-foreground mb-2">
-            Tema (prompt utilizado para geracao)
+            Tema (utilizado para geração do texto com IA)
           </h3>
           {podeEditarEmElaboracao ? (
             <Input
@@ -749,9 +812,16 @@ export default function OficioDetalhe() {
 
         <div className="card-formal mt-6">
           <h3 className="text-sm font-medium text-muted-foreground mb-2">Assinatura</h3>
-          <p className="text-sm text-foreground whitespace-pre-wrap">
-            {oficio.assinatura || "-"}
-          </p>
+          {podeEditarEmElaboracao ? (
+            <Input
+              value={editData.assinatura}
+              onChange={(e) => setEditData((prev) => ({ ...prev, assinatura: e.target.value }))}
+            />
+          ) : (
+            <p className="text-sm text-foreground whitespace-pre-wrap">
+              {oficio.assinatura || "-"}
+            </p>
+          )}
         </div>
 
         {oficio.status !== "cancelado" && (
